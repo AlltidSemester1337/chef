@@ -179,7 +179,7 @@ RecipeList {
 
 | Path | Read | Write |
 |---|---|---|
-| `recipes/{id}` | any signed-in user | create: `uid` must be the caller, document validated (see below); update: only current owner, `uid`/`videoUrl` unchanged, validated; owner may orphan by deleting only `uid`; delete: owner or admin (`admin` custom claim) |
+| `recipes/{id}` | any signed-in user | create: `uid` must be the caller, document ID format checked, document validated (see below); update: only current owner, `uid`/`videoUrl` unchanged, `id` present, validated; owner may orphan by deleting only `uid`; delete: owner or admin (`admin` custom claim) |
 | `recipes/{id}/variants/{v}` | any signed-in user | create: parent recipe's owner (`get()` on parent), validated; update: owner, `isPinned` only; delete: owner or admin |
 | `recipe_of_the_month`, `video_generation_history` | public | nobody (Admin SDK bypasses rules) |
 | `users/{uid}` and subcollections | owner only | owner only; `betaInteractionCount` must stay unchanged (server-owned); user doc may not be deleted |
@@ -190,7 +190,11 @@ The rules are the API for recipe writes, so they validate the document shape:
 
 - `keys().hasOnly([...])` — exactly the fields of the models above; `hasAll` on create for `id, uid, title, summary, ingredients, instructions, isFavourite, tags, updatedAt` (variants: `id, label, createdAt, title, ingredients, instructions`). Updates don't require presence because older documents lack some optional fields.
 - Types and sizes: `id` == document ID; title ≤ 200 (non-empty on create), summary ≤ 2000, servings/prepTime/cookingTime ≤ 100, tipsAndTricks ≤ 5000, copyId ≤ 128; ingredients/instructions ≤ 100, nutrientsPerServing ≤ 50, tags ≤ 30 elements; difficulty `EASY|MEDIUM|HARD|null`; `updatedAt`/`createdAt` timestamps. Optional fields may be absent or `null` (the Android SDK writes `null` for unset properties).
-- List elements are not type-checked (rules cannot iterate) — `RecipeRepositoryImpl` skips documents that fail to deserialize instead of failing the whole list.
+- Lists may not contain `null` elements (`!(null in v)`, CHE-75). Firestore's Android mapper turns a null element into a null entry even in a `List<String>` without throwing, so one such document crashed the Community search for every user.
+- List element *types* are not checked (rules cannot iterate, and `join()` stringifies anything). A wrongly typed element makes the mapper throw, and `RecipeRepositoryImpl`/`RecipeVariantRepositoryImpl` skip documents that fail to deserialize instead of failing the whole list.
+- The app normalises what it reads (`normalizedFromFirestore`): `id` comes from the document ID and null list elements are dropped, so older documents written before the rule are safe too.
+- Recipe document IDs must match `^[A-Za-z0-9_-]{1,64}$` on create (Firestore auto-IDs and migrated RTDB push IDs). `id` is required on update (create already requires it).
+- `updatedAt` may be at most one day ahead of `request.time`, on create and whenever an update changes it, so a recipe cannot be pinned to the top of the newest-first Community list. The day of slack covers client clock skew (the app writes client time).
 - `imageUrl`: new values must point at `recipes/{uuid}.jpg` in the default bucket (Firebase download-URL form or `storage.googleapis.com` form). Since 4.3.0 only chef-backend uploads images (Admin SDK); `storage.rules` denies all client writes. Unchanged values are always accepted on update (older documents use other formats).
 - `videoUrl`: `null` on create and unchanged on update — set only by rotw-job (Admin SDK).
 
