@@ -21,18 +21,27 @@ internal inline fun <S, T : Any> List<S>.mapSkippingInvalid(
     }
 }
 
-/** [DocumentSnapshot.toObject] per document; malformed documents are logged by ID and skipped. */
-internal fun <T : Any> List<DocumentSnapshot>.toObjectsSkippingInvalid(clazz: Class<T>): List<T> =
+/**
+ * [DocumentSnapshot.toObject] per document, then [finish] (e.g. to set the ID or normalise lists);
+ * malformed documents are logged by ID and skipped.
+ */
+internal fun <T : Any> List<DocumentSnapshot>.toObjectsSkippingInvalid(
+    clazz: Class<T>,
+    finish: (T, DocumentSnapshot) -> T = { obj, _ -> obj }
+): List<T> =
     mapSkippingInvalid(
         idOf = DocumentSnapshot::getId,
         onSkipped = { id, e -> logSkipped(clazz, id, e) },
-        convert = { it.toObject(clazz) }
+        convert = { doc -> doc.toObject(clazz)?.let { finish(it, doc) } }
     )
 
 /** Single-document variant of [toObjectsSkippingInvalid]: a malformed document reads as absent. */
-internal fun <T : Any> DocumentSnapshot.toObjectOrNull(clazz: Class<T>): T? =
+internal fun <T : Any> DocumentSnapshot.toObjectOrNull(
+    clazz: Class<T>,
+    finish: (T, DocumentSnapshot) -> T = { obj, _ -> obj }
+): T? =
     try {
-        toObject(clazz)
+        toObject(clazz)?.let { finish(it, this) }
     } catch (e: Exception) {
         logSkipped(clazz, id, e)
         null

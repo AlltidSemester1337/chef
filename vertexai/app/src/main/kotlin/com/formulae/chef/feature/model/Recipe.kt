@@ -120,5 +120,20 @@ enum class Difficulty {
     EASY, MEDIUM, HARD
 }
 
+/**
+ * Prepares a recipe read from Firestore: [id] comes from the document ID (the stored field may be
+ * missing on older documents, and the rules only check it when present), and null list elements
+ * are dropped. Firestore's mapper turns a null array element into a null entry even in a
+ * `List<String>` without throwing, so one crafted document would otherwise crash every reader
+ * that touches the element (e.g. the Community search over [tags]).
+ */
+fun Recipe.normalizedFromFirestore(documentId: String): Recipe = copyOf(
+    id = documentId,
+    nutrientsPerServing = nutrientsPerServing?.filterNotNull(),
+    ingredients = ingredients.filterNotNull(),
+    instructions = instructions.filterNotNull(),
+    tags = tags.filterNotNull()
+)
+
 fun Recipe.parsedServingsCount(): Int? =
     Regex("""\d+""").find(servings ?: "")?.value?.toIntOrNull()

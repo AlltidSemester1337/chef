@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -672,6 +673,15 @@ private fun CommunityTabContent(
     }
 }
 
+/**
+ * Lazy-list key for one row of recipe cards. Compose throws on a duplicate key, and recipes come
+ * from other users' documents, so the key must be unique by construction: the row index does that.
+ * The recipe IDs (joined with '/', which a Firestore document ID cannot contain) tie the key to the
+ * row's content. Never the title: it is user-controlled and not unique.
+ */
+internal fun recipeRowKey(index: Int, row: List<Recipe>): String =
+    (listOf(index.toString()) + row.map { it.id.orEmpty() }).joinToString("/")
+
 internal fun LazyListScope.recipeCardRows(
     recipes: List<Recipe>,
     onRecipeClick: (Recipe) -> Unit,
@@ -692,7 +702,7 @@ internal fun LazyListScope.recipeCardRows(
         return
     }
 
-    items(recipes.chunked(2), key = { row -> row.joinToString { it.id ?: it.title } }) { row ->
+    itemsIndexed(recipes.chunked(2), key = { index, row -> recipeRowKey(index, row) }) { _, row ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
