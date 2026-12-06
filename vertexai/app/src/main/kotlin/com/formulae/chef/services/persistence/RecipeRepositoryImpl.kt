@@ -3,6 +3,8 @@ package com.formulae.chef.services.persistence
 import android.util.Log
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeOfTheMonth
+import com.formulae.chef.feature.model.normalizedFromFirestore
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -34,14 +36,14 @@ class RecipeRepositoryImpl(
             .get()
             .await()
             .documents
-            .toObjectsSkippingInvalid(Recipe::class.java)
+            .toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
             .sortedByDescending { it.updatedAtTimestamp }
     }
 
     // Newest first, sorted client-side to avoid a composite index. The collection screen shows this order.
     override suspend fun loadAllRecipes(): List<Recipe> {
         return recipes.get().await().documents
-            .toObjectsSkippingInvalid(Recipe::class.java)
+            .toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
             .sortedByDescending { it.updatedAtTimestamp }
     }
 
@@ -68,7 +70,7 @@ class RecipeRepositoryImpl(
     }
 
     override suspend fun getRecipeById(recipeId: String): Recipe? {
-        return recipes.document(recipeId).get().await().toObjectOrNull(Recipe::class.java)
+        return recipes.document(recipeId).get().await().toObjectOrNull(Recipe::class.java, ::finishRecipe)
     }
 
     override suspend fun getLatestRecipeOfTheMonth(): RecipeOfTheMonth? {
@@ -82,3 +84,5 @@ class RecipeRepositoryImpl(
             ?.let { doc -> doc.toObject(RecipeOfTheMonth::class.java)?.apply { id = doc.id } }
     }
 }
+
+private fun finishRecipe(recipe: Recipe, doc: DocumentSnapshot): Recipe = recipe.normalizedFromFirestore(doc.id)

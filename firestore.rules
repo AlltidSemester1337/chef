@@ -20,16 +20,30 @@ service cloud.firestore {
 
     // --- Field validation helpers. Absent and null are treated alike for optional fields,
     // because the Android SDK writes null for unset Kotlin properties.
-    // Rules cannot iterate, so list elements are not type-checked; the app reads defensively.
+    // Rules cannot iterate, so list element types are not checked (join() stringifies anything). The
+    // app's mapper throws on a wrongly typed element and the document is skipped on read.
 
     function optString(d, key, max) {
       let v = d.get(key, null);
       return v == null || (v is string && v.size() <= max);
     }
 
+    // No null elements: unlike wrong types, Firestore's Android mapper turns them into null entries
+    // without throwing, which crashed every reader of the document (Community search over tags).
     function optList(d, key, max) {
       let v = d.get(key, null);
-      return v == null || (v is list && v.size() <= max);
+      return v == null || (v is list && v.size() <= max && !(null in v));
+    }
+
+    // Recipe IDs: Firestore auto-IDs and migrated RTDB push IDs.
+    function isRecipeId(id) {
+      return id.matches('^[A-Za-z0-9_-]{1,64}$');
+    }
+
+    // A future updatedAt would pin the recipe to the top of everyone's Community list (sorted newest
+    // first). Allow a day of client clock skew: the app writes client time.
+    function notInFuture(t) {
+      return t <= request.time + duration.value(1, 'd');
     }
 
     function optDifficulty(d) {
@@ -72,8 +86,10 @@ service cloud.firestore {
     function validRecipeCreate(d, recipeId) {
       return d.keys().hasAll(['id', 'uid', 'title', 'summary', 'ingredients', 'instructions', 'isFavourite', 'tags', 'updatedAt'])
         && d.uid == request.auth.uid
+        && isRecipeId(recipeId)
         && d.title.size() > 0
         && d.updatedAt is timestamp
+        && notInFuture(d.updatedAt)
         && recipeFieldsValid(d, recipeId)
         && (d.get('imageUrl', null) == null || isRecipeImageUrl(d.imageUrl))
         // videoUrl is set by rotw-job (Admin SDK) only.
@@ -82,7 +98,12 @@ service cloud.firestore {
 
     function validRecipeUpdate(before, after, recipeId) {
       return after.get('uid', null) == before.uid
+        // id must stay present (the app's list keys and lookups use it).
+        && after.get('id', null) == recipeId
         && recipeFieldsValid(after, recipeId)
+        && (after.get('updatedAt', null) == before.get('updatedAt', null)
+          || after.get('updatedAt', null) == null
+          || notInFuture(after.updatedAt))
         // Existing documents keep older image URL formats; only new values must point at our bucket.
         && (after.get('imageUrl', null) == before.get('imageUrl', null)
           || after.get('imageUrl', null) == null

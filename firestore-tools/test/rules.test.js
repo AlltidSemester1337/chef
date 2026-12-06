@@ -137,6 +137,37 @@ describe('recipes', () => {
       }
     });
 
+    // F1 (security scan 2026-11-25): a null element became a null entry in the app's List<String>
+    // and crashed the Community search for every user.
+    it('denies null elements in lists', async () => {
+      const withNull = {
+        tags: ['vegan', null],
+        instructions: [null],
+        ingredients: [{ name: 'Morot', quantity: '2', unit: 'st' }, null],
+        nutrientsPerServing: [null]
+      };
+      for (const [key, value] of Object.entries(withNull)) {
+        await assertFails(create(BOB, { [key]: value }), key);
+      }
+    });
+    it('allows empty lists', () => assertSucceeds(create(BOB, { tags: [], instructions: [], ingredients: [] })));
+
+    // F3: document IDs ended up in the app's list keys; only the ID shapes the app and migration produce.
+    it('allows Firestore auto-IDs and RTDB push IDs as recipe IDs', async () => {
+      for (const id of ['AbCdEfGhIjKlMnOpQr12', '-OBx_3kL9zQwErTyUiOp']) {
+        await assertSucceeds(setDoc(doc(db(BOB), `recipes/${id}`), recipe(BOB, { id })), id);
+      }
+    });
+    it('denies recipe IDs with other characters', async () => {
+      for (const id of ['a, b', 'a.b', 'ä', 'x'.repeat(65)]) {
+        await assertFails(setDoc(doc(db(BOB), `recipes/${id}`), recipe(BOB, { id })), id);
+      }
+    });
+    it('denies an updatedAt more than a day in the future (pins the recipe to the top)', () =>
+      assertFails(create(BOB, { updatedAt: Timestamp.fromMillis(Date.now() + 2 * 86_400_000) })));
+    it('allows an updatedAt slightly ahead (client clock skew)', () =>
+      assertSucceeds(create(BOB, { updatedAt: Timestamp.fromMillis(Date.now() + 3_600_000) })));
+
     it('denies oversized fields', async () => {
       const long = (n) => 'x'.repeat(n);
       const many = (n) => Array.from({ length: n }, () => 'x');
@@ -201,6 +232,25 @@ describe('recipes', () => {
       await assertFails(update(ALICE, { extra: 1 }));
       await assertFails(update(ALICE, { id: 'other' }));
       await assertFails(update(ALICE, { imageUrl: 'https://evil.example/x.jpg' }));
+    });
+    it('denies null list elements on update', async () => {
+      await assertFails(update(ALICE, { tags: ['vegan', null] }));
+      await assertFails(update(ALICE, { instructions: [null] }));
+      await assertFails(update(ALICE, { ingredients: [null] }));
+    });
+    it('denies dropping the id field', async () => {
+      await assertFails(update(ALICE, { id: deleteField() }));
+      await assertFails(update(ALICE, { id: null }));
+      const { id, ...withoutId } = recipe(ALICE);
+      await assertFails(setDoc(doc(db(ALICE), 'recipes/r1'), withoutId));
+    });
+    it('denies moving updatedAt more than a day into the future', async () => {
+      await assertFails(update(ALICE, { updatedAt: Timestamp.fromMillis(Date.now() + 2 * 86_400_000) }));
+      await assertSucceeds(update(ALICE, { updatedAt: Timestamp.now() }));
+    });
+    it('allows other changes to a document that already has a future updatedAt', async () => {
+      await seed('recipes/r1', recipe(ALICE, { updatedAt: Timestamp.fromMillis(Date.now() + 365 * 86_400_000) }));
+      await assertSucceeds(update(ALICE, { title: 'Gryta' }));
     });
     it('allows replacing the image with a valid URL or clearing it', async () => {
       const other = IMAGE_URL.replace(UUID, '11111111-2222-3333-4444-555555555555');
@@ -295,6 +345,9 @@ describe('recipes/{id}/variants', () => {
     await assertFails(setDoc(ref(ALICE), variant('v2', { label: 'x'.repeat(101) })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { ingredients: 'Morot' })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { instructions: Array.from({ length: 101 }, () => 'x') })));
+    await assertFails(setDoc(ref(ALICE), variant('v2', { instructions: ['Koka', null] })));
+    await assertFails(setDoc(ref(ALICE), variant('v2', { ingredients: [null] })));
+    await assertFails(setDoc(ref(ALICE), variant('v2', { nutrientsPerServing: [null] })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { difficulty: 'IMPOSSIBLE' })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { createdAt: 'yesterday' })));
   });

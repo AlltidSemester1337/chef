@@ -36,3 +36,11 @@ data class RecipeVariant(
             createdAt = FirestoreTime.toIso(value)
         }
 }
+
+/** Same as [Recipe.normalizedFromFirestore]: id from the document ID, null list elements dropped. */
+fun RecipeVariant.normalizedFromFirestore(documentId: String): RecipeVariant = copy(
+    id = documentId,
+    nutrientsPerServing = nutrientsPerServing?.filterNotNull(),
+    ingredients = ingredients.filterNotNull(),
+    instructions = instructions.filterNotNull()
+)
