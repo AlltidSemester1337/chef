@@ -1,72 +1,170 @@
-# Chef
+<p align="center">
+  <img src="vertexai/app/src/main/res/mipmap-xxxhdpi/logo_round.webp" width="96" alt="Chef app icon">
+</p>
 
-![App Icon](vertexai/app/src/main/res/mipmap-xxxhdpi/logo_round.webp)
+<h1 align="center">Chef</h1>
 
-A personalized cooking assistant / recipe generator and collection browsing Android app (Kotlin) to
-suggest recipes for cooking. Built on Firebase, with AI calls through chef-backend.
+<p align="center">
+  <b>A collaborative, personal recipe book with an AI sous-chef.</b><br>
+  Android app · Kotlin · Jetpack Compose · Firebase · Cloud Run · MCP
+</p>
 
-## Required setup
+<p align="center">
+  <a href="https://github.com/AlltidSemester1337/chef/actions/workflows/pr-checks.yml"><img src="https://github.com/AlltidSemester1337/chef/actions/workflows/pr-checks.yml/badge.svg?branch=main" alt="CI"></a>
+</p>
 
-The following files are **gitignored** and must be obtained from the team before building:
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=M8ywQQEteFQ">▶ Watch the 4.0 demo</a> ·
+  <a href="https://www.youtube.com/playlist?list=PL3z3ETRVg-c4teb_hZ8OzLwx7ySJKoB1Q">All demos</a> ·
+  <a href="docs/DEVELOPMENT.md">Developer guide</a>
+</p>
 
-| File | Purpose |
-|------|---------|
-| `local.properties` | Must contain `chefBackendUrl`: the base URL of [chef-backend](https://github.com/AlltidSemester1337/chef-backend), which serves the AI text completions and text-to-speech (the app holds no AI or TTS API keys). Optional for Play releases: `releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`, `releaseKeyPassword` (upload-key signing — see [Release build](#release-build)) |
-| `vertexai/app/google-services.json` | Firebase / GCP service account credentials |
+---
 
-> **Never put credentials or data exports in `src/*/assets/`.** Assets are shipped verbatim in the APK/AAB and anyone with the app can read them. The `verifyAssets` task (runs before every build) fails if anything is there (the app ships no assets; system prompts live on the backend). DB exports belong outside the repository entirely (e.g. `~/chef-backups/`).
+## What it is
 
-Build and run the app from the `vertexai/app` module. JDK 17 is required — prefix Gradle commands with `JAVA_HOME=/path/to/jdk-17` if your system default differs.
+Chef is a recipe book that you build together with an AI, and that you can share with other cooks.
+You chat (or talk) your way to a recipe, save it, adapt it, and come back to it when you cook.
+The collection is the core of the product. AI is one way to fill it, and MCP is another:
+the same recipe book can be read and extended from Claude or any other MCP client.
 
-### Building
+Chef is a solo project. I own it end to end: product, Android app, backend, infrastructure, security
+and the Google Play release. It is currently in open beta on Google Play (internal testing).
 
-```bash
-JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew :vertexai:app:assembleDebug
+## Features
+
+### Chat your way to a recipe
+
+<img src="play-store/listings/en-US/images/phoneScreenshots/4_chat.png" align="right" width="170" alt="Chat with recipe cards">
+
+- **Chat to a recipe.** Ask for "a quick vegetarian weeknight dinner" or "something with the leftover chicken". Chef answers with recipe cards that you can open, compare and save.
+- **Chef on every screen.** A floating chat button answers questions about the recipe you are looking at.
+- **Personal suggestions.** Chef learns your preferences (diet, favourite cuisines) and uses them in its answers.
+
+<br clear="right">
+
+### Complete recipes, made yours
+
+<img src="play-store/listings/en-US/images/phoneScreenshots/2_recipe_detail.png" align="right" width="170" alt="Recipe detail">
+
+- **Complete recipes.** Ingredients, step-by-step instructions, prep and cooking time, difficulty, servings, nutrition per serving and tips, plus an AI-generated photo.
+- **Make it yours.** Ask Chef to adjust a recipe (make it vegan, swap an ingredient) and save the result as a variant. Pin the variants you cook most.
+
+<br clear="right">
+
+### Cook from it
+
+<img src="play-store/listings/en-US/images/phoneScreenshots/3_ingredients.png" align="right" width="170" alt="Ingredients tab with variants and read-aloud">
+
+- **Adjust servings.** Scale the ingredient quantities to the number of servings you cook, on the Ingredients tab and in cooking mode.
+- **Cooking mode.** A distraction-free view that shows one step at a time.
+- **Hands-free voice.** Speak to Chef while you cook, and it reads recipes and answers back to you.
+
+<br clear="right">
+
+### Organise your collection
+
+<img src="play-store/listings/en-US/images/phoneScreenshots/5_collections.png" align="right" width="170" alt="Collections">
+
+- **Collections and lists.** Search and filter by tags (cuisine, main ingredient, cooking time) and group recipes into lists like "Work week" or "Dinner party".
+- **Your book and the community's.** Your own recipes and the shared community collection, side by side.
+
+<br clear="right">
+
+### Share and discover
+
+<img src="play-store/listings/en-US/images/phoneScreenshots/1_home.png" align="right" width="170" alt="Home screen">
+
+- **Community recipes.** Favourites are shared with all users. Copy someone else's recipe into your own book and adapt it.
+- **Recipe of the Month.** A monthly featured recipe with a short AI-generated video.
+- **Curated cooking resources.** The home screen suggests cooking resources picked for your preferences.
+
+<br clear="right">
+
+### Use it outside the app (MCP)
+
+The recipe book is exposed as an [MCP](https://modelcontextprotocol.io) server by [chef-backend](https://github.com/AlltidSemester1337/chef-backend): `search_recipes`, `get_recipe`, `save_recipe`, `list_recipe_variants` and `save_recipe_variant`. Plan a week of dinners in Claude, and save the result straight into your Chef collection.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Device
+        App["Android app<br/>Kotlin · Jetpack Compose"]
+    end
+    MCP["MCP clients<br/>(Claude, …)"]
+    subgraph Google Cloud · europe-north2
+        Backend["chef-backend<br/>FastAPI on Cloud Run"]
+        Job["rotw-job<br/>Cloud Run Job (monthly)"]
+        FS[("Cloud Firestore")]
+        ST[("Cloud Storage")]
+    end
+    LLM["AI models<br/>text · images · TTS"]
+    Phoenix["Phoenix Arize<br/>tracing & evals<br/>(being restored)"]
+
+    App -- "Firebase Auth + App Check" --> FS
+    App -- "ID token + App Check token" --> Backend
+    MCP --> Backend
+    Backend --> LLM
+    Backend --> Phoenix
+    Backend --> FS
+    Backend --> ST
+    Job -- "Veo video" --> ST
+    Job --> FS
 ```
 
-### Release build
+- **Thin client.** The app holds no AI or TTS keys and no prompts. Each AI request names a *purpose* (`chat`, `derive_recipe_json`, `recipe_adjust`, …). The backend picks the system prompt, model and parameters, enforces the beta quota and traces the call. This lets me switch models without an app release.
+- **Firestore as the API for user data.** The app reads and writes recipes, lists and chat history directly. `firestore.rules` defines who may do what and validates document shape, and every rule has an emulator test.
+- **Vertical-slice feature packages** (`chat`, `collection`, `home`, `useraccount`), with a service layer (`authentication`, `persistence`, `backend`, `voice`) behind interfaces, so ViewModels can be unit tested with fakes.
 
-Play releases are signed with an upload key (Play App Signing holds the app signing key). When the four `release*` keys are set in `local.properties`, `bundleRelease` signs the bundle. Without them, the bundle is left unsigned. See [`play-store/README.md`](play-store/README.md) for the keytool command and the full Play Console checklist.
+| Repository | Contents |
+|---|---|
+| **chef** (this repo) | Android app, Firestore and Storage rules with tests, migration tooling, `rotw-job`, Play Store assets |
+| [chef-backend](https://github.com/AlltidSemester1337/chef-backend) | FastAPI service: AI proxy, recipe images, TTS, beta quota, MCP server |
 
-```bash
-JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew :vertexai:app:bundleRelease
-```
+## Engineering highlights
 
-## Google Play
+### Security and incident response
+- **Nothing secret ships in the APK.** After an incident where credentials and a database export were packaged into a release build (CHE-49), I cleaned up the exposed credentials and added build guards: `verifyAssets` fails the build if anything is in `assets/`, and all AI traffic moved behind the backend.
+- **Defence in depth.** Firebase App Check (Play Integrity) plus a Firebase ID token on every backend call. Server-owned fields such as the beta quota counter are rejected by the rules if a client writes them. Clients cannot write to Storage at all.
+- **Rules as a tested API.** Firestore rules validate field sets, types and sizes for recipes and variants. Tests run against the emulators (`firestore-tools/test/`).
+- **Release-only failures caught in CI.** `verifyReleaseModelsKept` runs after R8 and fails if a class that Firestore or Gson serialises by reflection was stripped.
+- Findings from two security audits were turned into tracked issues and fixed one by one.
 
-Store listing text, graphics, and Data safety answers are in [`play-store/`](play-store/). The [privacy policy](docs/privacy-policy.md) and [account deletion](docs/delete-account.md) pages are in `docs/`.
+### Architecture and migrations
+- **Realtime Database → Cloud Firestore** with no data loss: a backup first, a tested migration script (`firestore-tools/`), push-ID timestamps decoded into real `Timestamp` fields, then a cutover and retirement of the old database.
+- **Deliberate infrastructure choices.** Firestore in `europe-north2` (Stockholm), chosen for latency and data residency for mostly Swedish users. Sized to stay within the free tier, with a documented path to realtime listeners if reads grow.
+- **Model evaluation built in.** The backend traces AI calls with OpenTelemetry into Phoenix Arize, so prompt or model changes can be compared on real traffic. (Tracing is being restored after the hosted Phoenix service was shut down.)
+- **Provider-agnostic AI.** The app started on Gemini via Firebase AI Logic. Now it only talks to the backend proxy, which can route each purpose to any provider without an app release.
 
-Features:
+### AI-assisted development
+Chef is built with [Claude Code](https://claude.com/claude-code) as a pair programmer, with a deliberate process around it:
+- [`CLAUDE.md`](CLAUDE.md) and [`.ai/`](.ai/) hold the architecture, data model and team rules (tests are mandatory, backups before schema changes, no secrets in assets).
+- Custom commands in [`.claude/commands/`](.claude/commands/) encode the workflows: `implement-feature` (Linear issue → worktree → PR), `fix-issue`, `model-update` and on-device E2E testing over ADB.
+- Work is planned in Linear (`CHE-xx`), and every change goes through a PR with ktlint, build, unit tests and an R8 check in GitHub Actions.
 
-- 1.0.x - Initial release, chat history persisted locally
-- 1.1.x - Chat history persisted on Realtime Database
-- 1.2.x - Search function in chat (delivered by toggling results not working)
-- 1.4.x - UI improvements, remove menu, add logos etc
-- 1.5.x - Added recipe collection / favourite feature
-- 1.6.x - Generate image and save / load for recipes in recipe collection
-- 1.6.1 enable sharing URL (copy)
-- 1.6.2 search / filter recipes in collection. This replaces search functionality in chat.
-- 2.0.0 - Users and sessions
-- 3.0.0 - Recipe collection updates and browsing
-- 3.1.0 - Instrumentation via OTEL and Phoenix Arize (for use in model eval primarily)
-- 3.2.0 - Multiple recipe suggestions with card grid and images in chat, also major updates for Claude driven development
-- 3.3.0 - Search recipes by tags in collections view, basic voice interactions, FAB with interactive chat on all screens, and personalization improvements.
-- 3.4.0 - Voice latency improvements and add lists in collections view
-- 4.0.0 - Complete redesign of the app, open beta hardening and first Google Play (internal testing) release
-- 4.1.0 - Data layer moved from Realtime Database to Cloud Firestore (europe-north2)
-- 4.2.0 (Current) - AI text completions, text-to-speech and the beta quota moved behind chef-backend
+### Product and delivery
+- Taken from idea to **Google Play (internal testing)**: signed release bundles, store listing, Data safety form, [privacy policy](docs/privacy-policy.md) and in-app [account deletion](docs/delete-account.md).
+- **Beta guardrails.** Verified email is required for AI features, there is a per-user interaction quota and a daily image budget, and guests can browse without an account.
+- Shipped in steady increments, each with a [demo video](https://www.youtube.com/playlist?list=PL3z3ETRVg-c4teb_hZ8OzLwx7ySJKoB1Q).
 
-Other features up next: Refer to Linear
+## Tech stack
 
-## Demos
+| Area | Technologies |
+|---|---|
+| App | Kotlin, Jetpack Compose, Navigation Compose, Coroutines/Flow, MVVM |
+| Data | Cloud Firestore, Firebase Auth, Firebase App Check (Play Integrity), Cloud Storage |
+| Backend | FastAPI on Cloud Run, MCP server, OpenTelemetry tracing (Phoenix Arize) |
+| AI | LLM text completions, image generation, text-to-speech, Veo video (`rotw-job`) |
+| Quality | JUnit unit tests, Firestore/Storage rule tests in the emulators, ktlint, GitHub Actions |
 
-[Demos](https://www.youtube.com/playlist?list=PL3z3ETRVg-c4teb_hZ8OzLwx7ySJKoB1Q). Latest: [Chef 4.0 demo](https://www.youtube.com/watch?v=M8ywQQEteFQ)
+## Getting started
 
-## How to make contributions?
+Building the app needs a Firebase project and a running chef-backend. See the **[developer guide](docs/DEVELOPMENT.md)** for setup, build, release and emulator tests.
 
-Fork or reach out to authors humlekottekonsult@gmail.com
+## Contact
 
-## Support, feature request, question etc
+Chef is owned, operated and maintained by Karl Enberg as a private individual.
+Questions, feedback or job opportunities: humlekottekonsult@gmail.com
 
-This project is currently in beta and is owned, operated and maintained by Karl Enberg as a
-private individual. For any questions, email humlekottekonsult@gmail.com
+Licensed under the [Apache License 2.0](LICENSE).

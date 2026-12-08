@@ -1,6 +1,8 @@
 # Firebase Realtime Database Schema
 
-Derived from a Firebase RTDB export (take a fresh one with `firebase database:get /` into `db-backups/` when needed — never into `assets/`).
+> **Legacy.** The Realtime Database was emptied and closed on 2026-10-08 (CHE-50). The live data model is in `.ai/firestore-schema.md`. This file is only needed for reading the final RTDB backups in `~/chef-backups/` with the migration tooling (`firestore-tools/`).
+
+Derived from a Firebase RTDB export. Backups are stored outside the repository (`~/chef-backups/`) — never in the working tree or in `assets/` (CHE-49).
 
 ## Root Structure
 
