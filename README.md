@@ -89,11 +89,11 @@ The recipe book is exposed as an [MCP](https://modelcontextprotocol.io) server b
 
 ```mermaid
 flowchart LR
-    subgraph Device
+    subgraph device["Device"]
         App["Android app<br/>Kotlin · Jetpack Compose"]
     end
     MCP["MCP clients<br/>(Claude, …)"]
-    subgraph Google Cloud · europe-north2
+    subgraph gcp["Google Cloud (europe-north2)"]
         Backend["chef-backend<br/>FastAPI on Cloud Run"]
         Job["rotw-job<br/>Cloud Run Job (monthly)"]
         FS[("Cloud Firestore")]
