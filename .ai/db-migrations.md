@@ -2,14 +2,16 @@
 
 This file documents schema migrations applied to the Chef Firebase Realtime Database, and the process used to perform them.
 
+> **Legacy.** The Realtime Database was retired in CHE-50 (2026-10-08). For Firestore schema changes, follow the backup rules in `CLAUDE.md` (`gcloud firestore export`) and use the tooling in `firestore-tools/`. The process below is kept as a record.
+
 ---
 
 ## Migration Process
 
 The database has no formal migration framework. The standard process is:
 
-1. **Backup first** — export the full database before any changes (see CLAUDE.md for the `firebase database:get` command). Backups go in `db-backups/` (gitignored).
-2. **Prepare a migration file** — edit a copy of the backup JSON to apply the schema change. Store migration files in `db-backups/` next to the backup (gitignored, never committed). **Never** put them under `vertexai/app/src/main/assets/` — assets are shipped verbatim in the APK/AAB, and the `verifyAssets` Gradle task fails the build if anything but `chat_system_prompt.txt` is there (CHE-49).
+1. **Backup first** — export the full database before any changes (`firebase database:get /`). Backups contain user data and go **outside the repository** (e.g. `~/chef-backups/`), never in the working tree, not even in gitignored folders. Verify the file is non-empty.
+2. **Prepare a migration file** — edit a copy of the backup JSON to apply the schema change. Store migration files next to the backup, outside the repository. **Never** put them under `vertexai/app/src/main/assets/` — assets are shipped verbatim in the APK/AAB, and the `verifyAssets` Gradle task fails the build if anything is there (CHE-49).
 3. **Validate locally** — review the diff between the backup and the migration file to confirm only intended changes are present.
 4. **Upload manually** — the user imports the migration file via the Firebase Console (`Import JSON` on the Realtime Database page). This overwrites the entire database, so the backup in step 1 is critical.
 5. **Document here** — add an entry below describing what changed, why, and the file used.
@@ -24,7 +26,7 @@ The database has no formal migration framework. The standard process is:
 
 **File:** `chef-db-backup-04-2026.json` (deleted 2026-10-06 in CHE-49; it had been packaged into the APK by mistake)
 **Scope:** All 49 recipes in the `recipes` node.
-**Change:** Added a `tags: string[]` field to every recipe. New recipes going forward have tags generated automatically by the Gemini JSON extraction model at save time (see `DERIVE_RECIPE_JSON_SYSTEM_INSTRUCTIONS` in `GenerativeAiViewModelFactory.kt`).
+**Change:** Added a `tags: string[]` field to every recipe. New recipes going forward get tags at save time from the recipe JSON extraction (`AiPurpose.DERIVE_RECIPE_JSON`; the prompt lives in chef-backend).
 
 **How tags were applied retroactively:**
 

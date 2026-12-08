@@ -3,10 +3,13 @@ name: PR Checks
 on:
   pull_request:
     branches: [ main ]
+  # Also run on main so the README's CI badge reflects the main branch
+  push:
+    branches: [ main ]
 
-# Cancel in-progress runs for the same PR when a new commit is pushed
+# Cancel in-progress runs for the same PR (or ref) when a new commit is pushed
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
