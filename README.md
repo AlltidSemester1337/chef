@@ -140,7 +140,7 @@ flowchart LR
 ### AI-assisted development
 Chef is built with [Claude Code](https://claude.com/claude-code) as a pair programmer, with a deliberate process around it:
 - [`CLAUDE.md`](CLAUDE.md) and [`.ai/`](.ai/) hold the architecture, data model and team rules (tests are mandatory, backups before schema changes, no secrets in assets).
-- Custom commands in [`.claude/commands/`](.claude/commands/) encode the workflows: `implement-feature` (Linear issue → worktree → PR), `fix-issue`, `model-update` and on-device E2E testing over ADB.
+- Custom commands in [`.claude/commands/`](.claude/commands/) encode the workflows: `implement-feature` (Linear issue → worktree → PR), `fix-issue` and `adb-troubleshoot` (logs and screenshots from the device over ADB).
 - Work is planned in Linear (`CHE-xx`), and every change goes through a PR with ktlint, build, unit tests and an R8 check in GitHub Actions.
 
 ### Product and delivery
