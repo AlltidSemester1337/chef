@@ -63,6 +63,8 @@ Any change to `firestore.rules` must come with a rule test in `firestore-tools/t
 
 ## Development Practices
 
+Ask for explicit confirmation before deleting any GCP or Firebase resource (databases, buckets, keys, services).
+
 Use pragmatic TDD: write unit tests for models, ViewModels, and business logic where tests add real value. Avoid overly complex or brittle tests — don't mock deeply nested Firebase/AI dependencies just for coverage. UI flows and Firebase integration are covered by E2E testing, not unit tests.
 
 **Tests are mandatory alongside implementation.** For every new feature or change, tests covering the new logic must be included in the same session — never deferred. Specifically:
@@ -194,7 +196,7 @@ Contributors can install to enable the chub skill:
 
 ```bash
 npm install -g @aisuite/chub
-chub update   # download the registry/m
+chub update   # download the registry
 ```
 
 ### Dependency Version Management
