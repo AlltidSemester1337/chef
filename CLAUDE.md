@@ -1,11 +1,12 @@
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-Before any actions are taken in new sessions, all documentation and instructions in ./.ai/ folder MUST be read.
+Read the `./.ai/` docs listed below before working in the area they cover.
 No files in this directory are allowed to edit unless explicitly instructed in prompt.
 
 - `.ai/firestore-schema.md` — Firestore data model (collections, Timestamp/ordering conventions, security semantics). Reference this whenever working with data models or Firebase persistence. The app moved from Realtime Database to Firestore in CHE-50.
 - `.ai/database-schema.md` — legacy Firebase Realtime Database schema. The RTDB was emptied and closed on 2026-10-08 (CHE-50); only relevant when reading old RTDB backups with the migration tooling (`firestore-tools/`).
+- `.ai/db-migrations.md` — legacy record of RTDB migrations; same scope as `database-schema.md`.
 
 ## Project Overview
 
@@ -62,6 +63,8 @@ Any change to `firestore.rules` must come with a rule test in `firestore-tools/t
 
 ## Development Practices
 
+Ask for explicit confirmation before deleting any GCP or Firebase resource (databases, buckets, keys, services).
+
 Use pragmatic TDD: write unit tests for models, ViewModels, and business logic where tests add real value. Avoid overly complex or brittle tests — don't mock deeply nested Firebase/AI dependencies just for coverage. UI flows and Firebase integration are covered by E2E testing, not unit tests.
 
 **Tests are mandatory alongside implementation.** For every new feature or change, tests covering the new logic must be included in the same session — never deferred. Specifically:
@@ -82,7 +85,7 @@ The primary app is **`:vertexai:app`** — this is where all Chef-specific code 
 
 **Entry point:** `MainActivity` — initializes Firebase and App Check, then launches Compose UI via `AppNavigation`.
 
-**Navigation:** `AppNavigation` uses Jetpack Navigation Compose with 4 routes: `home`, `chat`, `collection`, `signIn`.
+**Navigation:** `AppNavigation` uses Jetpack Navigation Compose with 4 routes: `home`, `generate` (the chat), `collection` (optional `tab`/`recipeId` args, see `ChefRoutes`), `signIn`.
 
 **Feature packages follow a vertical-slice pattern:**
 - `feature/chat/` — `ChatViewModel` (AndroidViewModel) handles the chat, recipe derivation from chat messages (extracts JSON), preference detection and history compaction through chef-backend (one `AiPurpose` per use), and recipe images (`RecipeImageService`: the backend generates the image, uploads it to Storage and returns the download URL). `OverlayChatViewModel` and `AskChefVariantViewModel` also go through the backend.
@@ -96,7 +99,7 @@ The primary app is **`:vertexai:app`** — this is where all Chef-specific code 
 - `services/persistence/` — repository interfaces with Firestore implementations (`RecipeRepositoryImpl`, `RecipeVariantRepositoryImpl`, `RecipeListRepositoryImpl`, `ChatHistoryRepositoryImpl`, `LikedMessagesRepositoryImpl`, `UserPreferencesRepositoryImpl`, `CookingResourcesRepositoryImpl`). `FirebaseInstance` holds the Firestore instance; `FirestorePaths` the collection/field names. Writes to the `users/{uid}` document must use `SetOptions.merge()`/`update()` — a plain `set()` would drop the server-owned `betaInteractionCount`, which the rules reject.
 - `services/voice/` — `SpeechInputManager` (wraps Android `SpeechRecognizer`), TTS via `ChefBackendClient` (`TextToSpeechService`, MP3 from the backend), `AudioPlayer` (in-memory MP3 via `MediaPlayer`). All three are instantiated at the composable layer via `rememberVoiceController()` in `feature/chat/ui/VoiceController.kt`.
 
-**ViewModel creation:** Factory pattern via `GenerativeAiViewModelFactory`, `CollectionViewModelFactory`, `SignInViewModelFactory`. Assets are shipped verbatim in the APK, so `src/main/assets/` must stay empty (enforced by the `verifyAssets` Gradle task) — never credentials, prompts or DB exports.
+**ViewModel creation:** Factory pattern, one `*ViewModelFactory` per ViewModel in the root package (e.g. `GenerativeViewModelFactory`, `CollectionViewModelFactory`, `SignInViewModelFactory`). Assets are shipped verbatim in the APK, so `src/main/assets/` must stay empty (enforced by the `verifyAssets` Gradle task) — never credentials, prompts or DB exports.
 
 ### Key Design Decisions
 
@@ -183,11 +186,7 @@ Default emulator ports: `8080` (Firestore), `9099` (Authentication). Tests reach
 This split matters — do not conflate the two categories:
 
 - **Deterministic/cheap utility REST APIs** (e.g. chef-backend's auth/error handling — see `ChefBackendClientTest`): add an `androidTest` integration test that calls the real API. Guard the test with `assumeTrue(BuildConfig.<key>.isNotBlank())` so it is skipped automatically when the key is not configured (CI / reviewer machines). See `ChefBackendClientTest` for the pattern. These tests require a connected device/emulator and the relevant API key in `local.properties`. They are NOT run as part of normal unit tests — run with `./gradlew :vertexai:app:connectedAndroidTest`.
-- **AI model API calls** (Gemini, Imagen, Berget.ai/Mistral chat completions, or any other per-request-metered generative inference call): do **NOT** write an automated `androidTest` that hits the real API, even guarded — these cost money per token/request and have non-deterministic output. Unit-test only the pure request/response-shaping logic (e.g. request-body builders, response parsers) with hardcoded fixtures, no network. Regression testing for these is covered by manual E2E sessions, not automated integration tests.
-
-### AI Model API Calls
-
-Vertex AI (Gemini), Imagen, and Berget.ai/Mistral chat completions API regression testing requires real credentials and incurs API costs. These are covered by manual E2E testing sessions, not automated integration tests — see the split above.
+- **AI generation calls** (chef-backend's `/v1/ai/complete`, `/v1/images/recipe`, `/v1/cooking-resources`, or any other per-request-metered generative inference call): do **NOT** write an automated `androidTest` that hits the real API, even guarded — these cost money per token/request and have non-deterministic output. Unit-test only the pure request/response-shaping logic (e.g. request-body builders, response parsers) with hardcoded fixtures, no network. Regression testing for these is covered by manual E2E sessions, not automated integration tests.
 
 ## Context Hub (chub)
 
@@ -197,7 +196,7 @@ Contributors can install to enable the chub skill:
 
 ```bash
 npm install -g @aisuite/chub
-chub update   # download the registry/m
+chub update   # download the registry
 ```
 
 ### Dependency Version Management
