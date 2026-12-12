@@ -21,7 +21,7 @@ This is the issue-driven sibling of `/implement-feature` (which works from Linea
 
 ## 3. Analyze the codebase and locate the root cause
 
-- Read the `.ai/` docs (mandatory per `CLAUDE.md`) and `.ai/frontend-architecture.md` for UI issues (design tokens — never hardcode hex colours).
+- Read the `.ai/` docs per `CLAUDE.md`. For UI issues, use the design tokens in `ui/theme/` (`Color.kt`, `Typography.kt`, `Shape.kt`) — never hardcode hex colours.
 - Grep for visible strings from the screenshot (titles, button labels, `contentDescription`) to find the composable/class responsible.
 - Find the **root cause**, not just the symptom site. Check whether sibling components share the same defect (e.g. other dialogs built the same way) and mention them — fix them only if in scope or the user agrees.
 - Reuse existing patterns (e.g. the close-icon `IconButton` in `AddToListScreen`) rather than inventing new ones.
@@ -38,7 +38,7 @@ This is the issue-driven sibling of `/implement-feature` (which works from Linea
 Follow the testing policy in `CLAUDE.md`:
 - **Logic bugs** (models, ViewModels, UiState, parsers, formatters): write a failing unit test that reproduces the reported behaviour, then fix until green. Extract pure logic from composables/ViewModels into testable functions where that makes a real regression test possible.
 - **UI/UX issues**: prefer a small Compose UI test in `androidTest` (`createComposeRule`, `androidx.compose.ui:ui-test-junit4` is already a dependency) asserting the behaviour that was reported missing (e.g. close button exists and invokes `onDismiss`). Pure spacing/visual fixes are verified in the manual test plan instead — don't write brittle pixel assertions.
-- Never add automated tests that call AI model APIs (Gemini/Imagen/Berget.ai).
+- Never add automated tests that call AI generation endpoints (chef-backend's AI/image/cooking-resources endpoints) — see `CLAUDE.md`.
 
 ## 6. Verify locally (pre-commit)
 

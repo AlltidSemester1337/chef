@@ -24,6 +24,5 @@ Do the following:
    - If you learn something worth remembering for future sessions (e.g. a gotcha or correction), save it: `chub annotate <id> "<note>"`
    - Run `chub annotate --list` to view all saved notes.
 
-6. **Create a skill if beneficial**
-   - If a fetched doc or the current workflow would benefit from a reusable Claude Code skill, create one at `.claude/commands/<name>.md`.
-   - Always do this when the user explicitly requests it, and proactively when the fetched content describes a repeatable process (e.g. a deployment flow, a testing pattern, an API integration checklist) that would be valuable to invoke again in future sessions.
+6. **Create a command if beneficial**
+   - Create a reusable command at `.claude/commands/<name>.md` when the user asks for one. When the fetched content describes a repeatable process (e.g. a deployment flow, a testing pattern, an API integration checklist), offer to create one.

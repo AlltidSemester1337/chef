@@ -1,10 +1,10 @@
 ---
 name: figma
-description: Use whenever there is a need to access UX design related matters.
+description: Chef's Figma design (file Chef UI, page Final UI), the Material3 component mapping and design tokens. Use when implementing or changing UI, or reading designs from Figma.
 ---
 
 Figma
-The Figma design for the app can be found on the local MCP server.
+The Figma design for the app is read through the Figma MCP server (the installed figma plugin).
 We are using designs from the file Chef UI and the page Final UI. To the left on that page, you can find the base components that build bigger components. On the same page, there are screens laying out the flow for the signup and onboarding. There are also screens specifying the main screens including homepage, recipe page, collections screen, and chat screen.
 
 When implementing UI:
@@ -39,7 +39,7 @@ Avoid:
 Extract tokens from Figma and define them in theme:
 
 ### Colors
-- Background: #FFFDFFC
+- Background: #FFFDFC
 - BackgroundAccent: #FFF1ED
 - White: #FFFFFF
 - TextPrimary: #403633

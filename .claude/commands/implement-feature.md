@@ -22,8 +22,8 @@ Usage: /implement-feature <linear-issue-id>  (e.g. /implement-feature CHE-10)
 
 ## 4. Create a git worktree
 
-- Use the branch name from the Linear issue (e.g. `humlekottekonsult/che-10-...`).
-- Create the worktree at `.trees/<branch-name>`:
+- If the session is already in a harness-provided worktree (`.claude/worktrees/<name>`), work there and create the branch from the Linear issue in it — do not create a nested `.trees/` worktree.
+- Otherwise use the branch name from the Linear issue (e.g. `humlekottekonsult/che-10-...`) and create the worktree at `.trees/<branch-name>`:
   ```
   mkdir -p .trees/<namespace>
   git worktree add .trees/<branch-name> -b <branch-name>
@@ -41,28 +41,27 @@ Usage: /implement-feature <linear-issue-id>  (e.g. /implement-feature CHE-10)
 
 ## 6. Pre-push checklist
 
-**Always `cd` into the worktree directory before running Gradle.** Running from the repo root builds the main tree's code and assets — changes in the worktree will not be included in the APK.
+Run Gradle from the worktree root — running from the main checkout builds the main tree's code and assets, so the worktree's changes are not in the APK.
 
 ```bash
-cd .trees/<branch-name>
-$JAVA_HOME ./gradlew ktlintCheck
-$JAVA_HOME ./gradlew :vertexai:app:assembleDebug
-$JAVA_HOME ./gradlew :vertexai:app:testDebugUnitTest
+JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew ktlintCheck
+JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew :vertexai:app:assembleDebug
+JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew :vertexai:app:testDebugUnitTest
 ```
-All three must pass before proceeding. `ktlintCheck` only reports violations; run `$JAVA_HOME ./gradlew ktlintFormat` to auto-fix them, then re-run the check.
+All three must pass before proceeding. `ktlintCheck` only reports violations; run `JAVA_HOME=/home/kalle/.jdks/jdk-17.0.12 ./gradlew ktlintFormat` to auto-fix them, then re-run the check.
 
 ## 7. Commit
 
 - Stage only the relevant files (no gitignored files, no accidental secrets).
 - Write a conventional commit message: `type(scope): description`.
-- Include `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` in the commit body.
+- End the commit body with the co-author line from the current attribution instructions.
 
 ## 8. Execute the test plan
 
 **Do not open the PR until this step is complete.**
 
 Work through every item in the test plan — automated and manual:
-- For device/E2E steps, use the ADB MCP tools or the `/adb-troubleshoot` command.
+- For device/E2E steps, ask the user to run them on the device and report back; use ADB only if they ask for it (see `CLAUDE.md`).
 - If a step requires action the user must take manually (e.g. visual inspection on device), pause and ask the user to complete it before continuing.
 - Only proceed to the PR once all test plan items are checked off or explicitly deferred with the user's agreement.
 

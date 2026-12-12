@@ -1,7 +1,8 @@
-The goal of this command is to check for and update AI model API calls where new models can be released.
+Check whether newer AI models are available for Chef's AI features and recommend updates.
 
-Do the following:
-1. Assess all AI model API calls (namely we use VertexAI platform for text and image generation).
-2. Check Vertex AI documentation for new models, available on vertex AI endpoints: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/overview
-3. Report suggestions to user for manual review and approval, include brief summary of performance vs cost metrics and recommended updates.
-4. Upon user instructions, update code invocations to new model(s)
+The app calls no AI model directly: it sends an `AiPurpose` to chef-backend (separate repo), which picks the model per purpose. Model IDs therefore live in chef-backend, not in this repository.
+
+1. List the AI purposes the app uses (`AiPurpose`, `RecipeImageService`, `CookingResourcesService`) so the review covers each one.
+2. Check the current model catalogs of the providers chef-backend uses for newer models that fit those purposes.
+3. Report recommendations for the user to review: per purpose, the candidate model and a brief performance-vs-cost comparison.
+4. Model changes are made in the chef-backend repository, on the user's instruction.
