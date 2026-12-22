@@ -46,6 +46,19 @@ service cloud.firestore {
       return t <= request.time + duration.value(1, 'd');
     }
 
+    // Origin of the text (EU AI Act, article 50(2)). Absent or null = unknown, not "written by a human".
+    function optOrigin(d) {
+      return (d.get('aiGenerated', null) == null || d.aiGenerated is bool)
+        && optString(d, 'aiModel', 100);
+    }
+
+    // Once content is marked as AI-generated, an edit may not remove or change the mark.
+    function originKept(before, after) {
+      return before.get('aiGenerated', null) != true
+        || (after.get('aiGenerated', null) == true
+          && after.get('aiModel', null) == before.get('aiModel', null));
+    }
+
     function optDifficulty(d) {
       return d.get('difficulty', null) == null || d.difficulty in ['EASY', 'MEDIUM', 'HARD'];
     }
@@ -65,7 +78,8 @@ service cloud.firestore {
       return d.keys().hasOnly([
           'id', 'uid', 'title', 'summary', 'servings', 'prepTime', 'cookingTime',
           'nutrientsPerServing', 'ingredients', 'difficulty', 'instructions', 'tipsAndTricks',
-          'imageUrl', 'videoUrl', 'isFavourite', 'copyId', 'tags', 'updatedAt'])
+          'imageUrl', 'videoUrl', 'isFavourite', 'copyId', 'tags', 'updatedAt',
+          'aiGenerated', 'aiModel'])
         && d.get('id', recipeId) == recipeId
         && d.get('title', '') is string && d.get('title', '').size() <= 200
         && optString(d, 'summary', 2000)
@@ -79,6 +93,7 @@ service cloud.firestore {
         && optList(d, 'nutrientsPerServing', 50)
         && optList(d, 'tags', 30)
         && optDifficulty(d)
+        && optOrigin(d)
         && d.get('isFavourite', false) is bool
         && (d.get('updatedAt', null) == null || d.updatedAt is timestamp);
     }
@@ -101,6 +116,7 @@ service cloud.firestore {
         // id must stay present (the app's list keys and lookups use it).
         && after.get('id', null) == recipeId
         && recipeFieldsValid(after, recipeId)
+        && originKept(before, after)
         && (after.get('updatedAt', null) == before.get('updatedAt', null)
           || after.get('updatedAt', null) == null
           || notInFuture(after.updatedAt))
@@ -135,7 +151,8 @@ service cloud.firestore {
       function validVariant(d, variantId) {
         return d.keys().hasOnly([
             'id', 'label', 'createdAt', 'isPinned', 'title', 'summary', 'servings', 'prepTime',
-            'cookingTime', 'nutrientsPerServing', 'ingredients', 'difficulty', 'instructions', 'tipsAndTricks'])
+            'cookingTime', 'nutrientsPerServing', 'ingredients', 'difficulty', 'instructions', 'tipsAndTricks',
+            'aiGenerated', 'aiModel'])
           && d.keys().hasAll(['id', 'label', 'createdAt', 'title', 'ingredients', 'instructions'])
           && d.id == variantId
           && d.label is string && d.label.size() > 0 && d.label.size() <= 100
@@ -150,7 +167,8 @@ service cloud.firestore {
           && optList(d, 'ingredients', 100)
           && optList(d, 'instructions', 100)
           && optList(d, 'nutrientsPerServing', 50)
-          && optDifficulty(d);
+          && optDifficulty(d)
+          && optOrigin(d);
       }
 
       match /variants/{variantId} {
