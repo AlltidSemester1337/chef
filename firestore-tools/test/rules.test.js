@@ -92,6 +92,18 @@ describe('recipes', () => {
       await env.clearFirestore();
       await assertSucceeds(create(BOB, { difficulty: null }));
     });
+    it('allows the origin fields: set, null and absent', async () => {
+      for (const origin of [
+        { aiGenerated: true, aiModel: 'vendor/some-model' },
+        { aiGenerated: true, aiModel: null },
+        { aiGenerated: false },
+        { aiGenerated: null, aiModel: null },
+        {}
+      ]) {
+        await env.clearFirestore();
+        await assertSucceeds(create(BOB, origin), JSON.stringify(origin));
+      }
+    });
     it('allows omitting optional fields', () => {
       const { servings, prepTime, cookingTime, nutrientsPerServing, difficulty, tipsAndTricks, imageUrl, videoUrl, copyId, ...minimal } =
         recipe(BOB);
@@ -130,6 +142,8 @@ describe('recipes', () => {
         tags: 'vegan',
         difficulty: 'IMPOSSIBLE',
         isFavourite: 'yes',
+        aiGenerated: 'true',
+        aiModel: ['some-model'],
         updatedAt: '2026-10-25T10:00:00Z'
       };
       for (const [key, value] of Object.entries(wrong)) {
@@ -179,6 +193,7 @@ describe('recipes', () => {
         cookingTime: long(101),
         tipsAndTricks: long(5001),
         copyId: long(129),
+        aiModel: long(101),
         ingredients: many(101),
         instructions: many(101),
         nutrientsPerServing: many(51),
@@ -264,6 +279,29 @@ describe('recipes', () => {
       await assertSucceeds(update(ALICE, { title: 'Gryta' })); // unchanged videoUrl is fine
     });
 
+    describe('the AI origin mark', () => {
+      const ORIGIN = { aiGenerated: true, aiModel: 'vendor/some-model' };
+      beforeEach(() => seed('recipes/r1', recipe(ALICE, ORIGIN)));
+
+      it('denies the owner removing or changing it', async () => {
+        await assertFails(update(ALICE, { aiGenerated: false }));
+        await assertFails(update(ALICE, { aiGenerated: null }));
+        await assertFails(update(ALICE, { aiGenerated: deleteField() }));
+        await assertFails(update(ALICE, { aiModel: 'vendor/other' }));
+        await assertFails(update(ALICE, { aiModel: deleteField() }));
+        await assertFails(setDoc(doc(db(ALICE), 'recipes/r1'), recipe(ALICE)));
+      });
+      it('allows other edits, re-saving with the mark, and orphaning', async () => {
+        await assertSucceeds(update(ALICE, { title: 'Gryta' }));
+        await assertSucceeds(setDoc(doc(db(ALICE), 'recipes/r1'), recipe(ALICE, { ...ORIGIN, isFavourite: false })));
+        await assertSucceeds(update(ALICE, { uid: deleteField() }));
+      });
+      it('allows adding it to a recipe of unknown origin', async () => {
+        await seed('recipes/r1', recipe(ALICE));
+        await assertSucceeds(update(ALICE, ORIGIN));
+      });
+    });
+
     it('allows owner to orphan by deleting the uid field', () =>
       assertSucceeds(update(ALICE, { uid: deleteField() })));
     it('denies orphaning by setting uid to null (Recipe.uid is non-null in the app)', () =>
@@ -334,6 +372,13 @@ describe('recipes/{id}/variants', () => {
   it('denies unauthenticated read', () => assertFails(getDoc(ref(null, 'v1'))));
 
   it('allows recipe owner to create an app-shaped variant', () => assertSucceeds(setDoc(ref(ALICE), variant('v2'))));
+  it('allows a variant with the origin fields', () =>
+    assertSucceeds(setDoc(ref(ALICE), variant('v2', { aiGenerated: true, aiModel: 'vendor/some-model' }))));
+  it('denies changing the origin of a variant', async () => {
+    await seed('recipes/r1/variants/v1', variant('v1', { aiGenerated: true }));
+    await assertFails(updateDoc(ref(ALICE, 'v1'), { aiGenerated: false }));
+    await assertSucceeds(updateDoc(ref(ALICE, 'v1'), { isPinned: true }));
+  });
   it('denies non-owner create', () => assertFails(setDoc(ref(BOB), variant('v2'))));
   it('denies create when the parent recipe does not exist', () =>
     assertFails(setDoc(ref(ALICE, 'v1', 'missing'), variant('v1'))));
@@ -350,6 +395,8 @@ describe('recipes/{id}/variants', () => {
     await assertFails(setDoc(ref(ALICE), variant('v2', { nutrientsPerServing: [null] })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { difficulty: 'IMPOSSIBLE' })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { createdAt: 'yesterday' })));
+    await assertFails(setDoc(ref(ALICE), variant('v2', { aiGenerated: 'yes' })));
+    await assertFails(setDoc(ref(ALICE), variant('v2', { aiModel: 'x'.repeat(101) })));
   });
 
   it('allows recipe owner to pin and delete', async () => {
