@@ -1,5 +1,6 @@
 // Security rule tests for ../firestore.rules against the Firestore emulator (CHE-50).
 // Run: npm test  (starts the emulator via `firebase emulators:exec`)
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import {
@@ -8,14 +9,21 @@ import {
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   deleteField,
   doc,
   getDoc,
+  getDocs,
   increment,
+  limit,
+  orderBy,
+  query,
   setDoc,
   Timestamp,
-  updateDoc
+  startAfter,
+  updateDoc,
+  where
 } from 'firebase/firestore';
 
 const ALICE = 'alice';
@@ -404,6 +412,48 @@ const variant = (id, extra = {}) => ({
   instructions: ['Koka'],
   tipsAndTricks: null,
   ...extra
+});
+
+// The queries are the ones the app sends (RecipeRepositoryImpl).
+describe('listing recipes', () => {
+  const list = (uid, ...constraints) => getDocs(query(collection(db(uid), 'recipes'), ...constraints));
+  const shared = where('isFavourite', '==', true);
+  const newest = orderBy('updatedAt', 'desc');
+  const ids = (snapshot) => snapshot.docs.map((d) => d.id);
+
+  beforeEach(async () => {
+    const at = (n) => Timestamp.fromMillis(1_760_000_000_000 + n);
+    await seed('recipes/shared1', recipe(ALICE, { id: 'shared1', updatedAt: at(3) }));
+    await seed('recipes/shared2', recipe(ALICE, { id: 'shared2', updatedAt: at(2) }));
+    await seed('recipes/private', recipe(ALICE, { id: 'private', isFavourite: false, updatedAt: at(1) }));
+  });
+
+  it('allows pages of shared recipes', async () => {
+    const first = await assertSucceeds(list(BOB, shared, newest, limit(1)));
+    assert.deepEqual(ids(first), ['shared1']);
+    const next = await assertSucceeds(list(BOB, shared, newest, startAfter(first.docs[0]), limit(1)));
+    assert.deepEqual(ids(next), ['shared2']);
+    await assertSucceeds(list(BOB, shared, newest, limit(100)));
+  });
+  it('allows all of the user\'s own recipes', async () => {
+    const own = await assertSucceeds(list(ALICE, where('uid', '==', ALICE)));
+    assert.equal(own.size, 3);
+    await assertSucceeds(list(ALICE, where('uid', '==', ALICE), shared, newest, limit(20)));
+  });
+  it('denies reading the whole collection', async () => {
+    await assertFails(list(BOB));
+    await assertFails(list(BOB, limit(10)));
+    await assertFails(list(BOB, newest, limit(10)));
+  });
+  it('denies shared recipes without a limit, or with a too high one', async () => {
+    await assertFails(list(BOB, shared));
+    await assertFails(list(BOB, shared, newest, limit(101)));
+  });
+  it('denies listing another user\'s recipes that are not shared', async () => {
+    await assertFails(list(BOB, where('uid', '==', ALICE)));
+    await assertFails(list(BOB, where('isFavourite', '==', false), limit(10)));
+  });
+  it('denies unauthenticated listing', () => assertFails(list(null, shared, newest, limit(10))));
 });
 
 describe('recipes/{id}/variants', () => {
