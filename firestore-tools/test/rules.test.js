@@ -68,6 +68,44 @@ const recipe = (uid, extra = {}) => ({
   ...extra
 });
 
+const item = (extra = {}) => ({ name: 'x', quantity: '1', unit: 'g', ...extra });
+const listOf = (n, element) => Array.from({ length: n }, () => element);
+
+// Every field at its limit. The rules engine evaluates at most 1000 expressions per request, and a
+// full document is what costs the most.
+const fullContent = {
+  title: 'x'.repeat(200),
+  summary: 'x'.repeat(2000),
+  servings: 'x'.repeat(100),
+  prepTime: 'x'.repeat(100),
+  cookingTime: 'x'.repeat(100),
+  tipsAndTricks: 'x'.repeat(5000),
+  ingredients: listOf(40, item({ name: 'x'.repeat(298) })),
+  nutrientsPerServing: listOf(10, item({ name: 'x'.repeat(298) })),
+  instructions: listOf(50, 'x'.repeat(200)),
+  aiGenerated: true,
+  aiModel: 'x'.repeat(100)
+};
+const fullRecipe = { ...fullContent, copyId: 'x'.repeat(128), tags: listOf(30, 'x'.repeat(33)) };
+
+// Lists that are too long, too large or wrongly shaped, for recipes and variants alike.
+const badLists = [
+  ['51 items', { ingredients: listOf(51, item()), nutrientsPerServing: [] }],
+  ['51 items in both lists', { ingredients: listOf(41, item()), nutrientsPerServing: listOf(10, item()) }],
+  ['large first item', { ingredients: [item({ name: 'x'.repeat(3001) })] }],
+  ['large last item', { ingredients: [...listOf(49, item()), item({ unit: 'x'.repeat(3001) })], nutrientsPerServing: [] }],
+  ['large nutrient', { nutrientsPerServing: [item({ quantity: 'x'.repeat(3001) })] }],
+  ['many keys', { ingredients: [Object.fromEntries(listOf(40, '').map((v, i) => [`k${i}`, v]))] }],
+  ['map in item', { ingredients: [item({ name: { a: 'x' } })] }],
+  ['list in item', { ingredients: [item({ name: ['x'] })] }],
+  ['text as item', { ingredients: ['Morot'] }],
+  ['null item', { ingredients: [item(), null] }],
+  ['map as list', { ingredients: { a: item() } }],
+  ['51 instructions', { instructions: listOf(51, 'x') }],
+  ['large instruction', { instructions: ['x'.repeat(10001)] }],
+  ['map as instruction', { instructions: [{ a: 'x' }] }]
+];
+
 const ADMIN = 'admin';
 const adminDb = () => env.authenticatedContext(ADMIN, { admin: true }).firestore();
 
@@ -194,24 +232,31 @@ describe('recipes', () => {
         tipsAndTricks: long(5001),
         copyId: long(129),
         aiModel: long(101),
-        ingredients: many(101),
-        instructions: many(101),
-        nutrientsPerServing: many(51),
         tags: many(31)
       };
       for (const [key, value] of Object.entries(oversized)) {
         await assertFails(create(BOB, { [key]: value }), key);
       }
     });
-    it('allows fields at the size limits', () =>
-      assertSucceeds(create(BOB, {
-        title: 'x'.repeat(200),
-        summary: 'x'.repeat(2000),
-        tipsAndTricks: 'x'.repeat(5000),
-        ingredients: Array.from({ length: 100 }, () => ({ name: 'x', quantity: '1', unit: 'g' })),
-        tags: Array.from({ length: 30 }, () => 'x')
-      })));
-
+    it('denies lists that are too large or wrongly shaped', async () => {
+      for (const [name, extra] of badLists) await assertFails(create(BOB, extra), name);
+      await assertFails(create(BOB, { tags: ['x'.repeat(1001)] }), 'large tag');
+    });
+    it('allows a recipe with every field at its limit', () => assertSucceeds(create(BOB, fullRecipe)));
+    it('allows an update with every field at its limit', async () => {
+      await seed('recipes/r1', recipe(BOB, fullRecipe));
+      await assertSucceeds(create(BOB, {
+        ...fullRecipe,
+        isFavourite: false,
+        imageUrl: IMAGE_URL.replace('0b7d8a3e', '1b7d8a3e'),
+        updatedAt: Timestamp.fromMillis(1_760_000_100_000)
+      }));
+    });
+    it('allows null values in items, and empty or missing lists', async () => {
+      await assertSucceeds(create(ALICE, { ingredients: [item({ quantity: null, unit: null })], nutrientsPerServing: null }));
+      await env.clearFirestore();
+      await assertSucceeds(create(ALICE, { ingredients: [], nutrientsPerServing: [], instructions: [], tags: [] }));
+    });
     it('denies a client-set videoUrl', () =>
       assertFails(create(BOB, { videoUrl: `https://storage.googleapis.com/${BUCKET}/videos/x.mp4` })));
     it('denies image URLs outside our recipe image path', async () => {
@@ -389,7 +434,6 @@ describe('recipes/{id}/variants', () => {
     await assertFails(setDoc(ref(ALICE), variant('v2', { extra: 1 })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { label: 'x'.repeat(101) })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { ingredients: 'Morot' })));
-    await assertFails(setDoc(ref(ALICE), variant('v2', { instructions: Array.from({ length: 101 }, () => 'x') })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { instructions: ['Koka', null] })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { ingredients: [null] })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { nutrientsPerServing: [null] })));
@@ -398,6 +442,12 @@ describe('recipes/{id}/variants', () => {
     await assertFails(setDoc(ref(ALICE), variant('v2', { aiGenerated: 'yes' })));
     await assertFails(setDoc(ref(ALICE), variant('v2', { aiModel: 'x'.repeat(101) })));
   });
+
+  it('denies lists that are too large or wrongly shaped', async () => {
+    for (const [name, extra] of badLists) await assertFails(setDoc(ref(ALICE), variant('v2', extra)), name);
+  });
+  it('allows a variant with every field at its limit', () =>
+    assertSucceeds(setDoc(ref(ALICE), variant('v2', { ...fullContent, label: 'x'.repeat(100) }))));
 
   it('allows recipe owner to pin and delete', async () => {
     await assertSucceeds(updateDoc(ref(ALICE, 'v1'), { isPinned: true }));

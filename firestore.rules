@@ -20,8 +20,9 @@ service cloud.firestore {
 
     // --- Field validation helpers. Absent and null are treated alike for optional fields,
     // because the Android SDK writes null for unset Kotlin properties.
-    // Rules cannot iterate, so list element types are not checked (join() stringifies anything). The
-    // app's mapper throws on a wrongly typed element and the document is skipped on read.
+    // Rules cannot iterate, so element types are only checked in part: join() accepts numbers and
+    // booleans as text. The app's mapper throws on a wrongly typed element and the document is skipped
+    // on read.
 
     function optString(d, key, max) {
       let v = d.get(key, null);
@@ -30,9 +31,44 @@ service cloud.firestore {
 
     // No null elements: unlike wrong types, Firestore's Android mapper turns them into null entries
     // without throwing, which crashed every reader of the document (Community search over tags).
-    function optList(d, key, max) {
+    // The limit is on the total text. join() fails on maps and lists, so those are denied.
+    function optTexts(d, key, maxItems, maxChars) {
       let v = d.get(key, null);
-      return v == null || (v is list && v.size() <= max && !(null in v));
+      return v == null || (v is list && v.size() <= maxItems && !(null in v) && v.join('').size() <= maxChars);
+    }
+
+    // Ingredients and nutrients: at most 50 items together, with at most 3 values each on average and
+    // 3000 characters of text per ten items. Rules cannot loop and may evaluate at most 1000 expressions
+    // per request, so ten items are checked at a time and the two lists share one limit. Little of that
+    // budget is left: the emulator tests cover full documents, run them after any change to these rules.
+    function itemsValid(d) {
+      return itemListFits(listOrEmpty(d.get('ingredients', null)).concat(listOrEmpty(d.get('nutrientsPerServing', null))));
+    }
+
+    function listOrEmpty(v) {
+      return v == null ? [] : v;
+    }
+
+    function itemListFits(items) {
+      // Padded so that every index in the last group exists.
+      return paddedItemsFit(items.size(), items.concat([{}, {}, {}, {}, {}, {}, {}, {}, {}, {}]));
+    }
+
+    function paddedItemsFit(size, padded) {
+      return size <= 50
+        && (size <= 0 || tenItemsFit(padded[0:10]))
+        && (size <= 10 || tenItemsFit(padded[10:20]))
+        && (size <= 20 || tenItemsFit(padded[20:30]))
+        && (size <= 30 || tenItemsFit(padded[30:40]))
+        && (size <= 40 || tenItemsFit(padded[40:50]));
+    }
+
+    // Fails, and so denies, on anything that is not a map of texts or numbers.
+    function tenItemsFit(p) {
+      let values = p[0].values().concat(p[1].values()).concat(p[2].values()).concat(p[3].values())
+        .concat(p[4].values()).concat(p[5].values()).concat(p[6].values())
+        .concat(p[7].values()).concat(p[8].values()).concat(p[9].values());
+      return values.size() <= 30 && values.removeAll([null]).join('').size() <= 3000;
     }
 
     // Recipe IDs: Firestore auto-IDs and migrated RTDB push IDs.
@@ -88,10 +124,9 @@ service cloud.firestore {
         && optString(d, 'cookingTime', 100)
         && optString(d, 'tipsAndTricks', 5000)
         && optString(d, 'copyId', 128)
-        && optList(d, 'ingredients', 100)
-        && optList(d, 'instructions', 100)
-        && optList(d, 'nutrientsPerServing', 50)
-        && optList(d, 'tags', 30)
+        && itemsValid(d)
+        && optTexts(d, 'instructions', 50, 10000)
+        && optTexts(d, 'tags', 30, 1000)
         && optDifficulty(d)
         && optOrigin(d)
         && d.get('isFavourite', false) is bool
@@ -164,9 +199,8 @@ service cloud.firestore {
           && optString(d, 'prepTime', 100)
           && optString(d, 'cookingTime', 100)
           && optString(d, 'tipsAndTricks', 5000)
-          && optList(d, 'ingredients', 100)
-          && optList(d, 'instructions', 100)
-          && optList(d, 'nutrientsPerServing', 50)
+          && itemsValid(d)
+          && optTexts(d, 'instructions', 50, 10000)
           && optDifficulty(d)
           && optOrigin(d);
       }
