@@ -36,14 +36,16 @@ class RecipeOfTheMonthJob(
         val alreadySelected = firebaseAdminService.loadSelectedRecipeIds()
         logger.info("Already selected recipe IDs: ${alreadySelected.size}")
 
-        val selected = selectRecipe(favourites, alreadySelected)
-        if (selected == null) {
+        val candidate = selectRecipe(favourites, alreadySelected)
+        if (candidate == null) {
             logger.warn(
                 "No eligible recipes available — all favourites have already been featured. Skipping this month."
             )
             return
         }
 
+        val selected = firebaseAdminService.loadRecipe(candidate.id)
+            ?: error("Recipe ${candidate.id} disappeared after it was selected")
         logger.info("Selected recipe: ${selected.id} — ${selected.title}")
 
         val prompt = geminiPromptBuilder.buildPrompt(selected)

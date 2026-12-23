@@ -71,7 +71,7 @@ class RecipeRepositoryImplIntegrationTest {
     @Test
     fun loadRecipes_skipMalformedDocuments_insteadOfFailingTheWholeList() = runBlocking {
         val uid = signInAsNewUser()
-        repository.saveRecipe(Recipe(id = "good-$uid", uid = uid, title = "Good"))
+        repository.saveRecipe(Recipe(id = "good-$uid", uid = uid, title = "Good", isFavourite = true))
         assertNotNull(awaitRecipe("good-$uid"))
         // Wrong types (title is a number, ingredients a string) — the rules reject this today, but
         // older documents or Admin SDK writes could still look like this.
@@ -83,7 +83,7 @@ class RecipeRepositoryImplIntegrationTest {
         )
 
         assertEquals(listOf("good-$uid"), repository.loadUserRecipes(uid).map { it.id })
-        assertTrue(repository.loadAllRecipes().any { it.id == "good-$uid" })
+        assertTrue(repository.loadCommunityRecipes().any { it.id == "good-$uid" })
         assertNull(repository.getRecipeById("bad-$uid"))
     }
 
@@ -119,25 +119,25 @@ class RecipeRepositoryImplIntegrationTest {
     }
 
     @Test
-    fun loadUserRecipes_returnsOnlyThatUsersRecipes_andAllRecipesIncludesOthers() = runBlocking {
+    fun loadUserRecipes_returnsOnlyThatUsersRecipes_andCommunityIncludesOthers() = runBlocking {
         val alice = signInAsNewUser()
-        repository.saveRecipe(Recipe(id = "a1-$alice", uid = alice, title = "Alice 1"))
-        repository.saveRecipe(Recipe(id = "a2-$alice", uid = alice, title = "Alice 2"))
+        repository.saveRecipe(Recipe(id = "a1-$alice", uid = alice, title = "Alice 1", isFavourite = true))
+        repository.saveRecipe(Recipe(id = "a2-$alice", uid = alice, title = "Alice 2", isFavourite = true))
         awaitRecipe("a2-$alice")
 
         val bob = signInAsNewUser()
-        repository.saveRecipe(Recipe(id = "b1-$bob", uid = bob, title = "Bob 1"))
+        repository.saveRecipe(Recipe(id = "b1-$bob", uid = bob, title = "Bob 1", isFavourite = true))
         awaitRecipe("b1-$bob")
 
         assertEquals(listOf("Alice 1", "Alice 2"), repository.loadUserRecipes(alice).map { it.title }.sorted())
-        val allIds = repository.loadAllRecipes().map { it.id }
+        val allIds = repository.loadCommunityRecipes().map { it.id }
         assertTrue(allIds.containsAll(listOf("a1-$alice", "a2-$alice", "b1-$bob")))
     }
 
     @Test
     fun removeRecipeUid_orphansRecipe_whichStillLoadsWithoutCrashing() = runBlocking {
         val uid = signInAsNewUser()
-        repository.saveRecipe(Recipe(id = "orphan-$uid", uid = uid, title = "Shared"))
+        repository.saveRecipe(Recipe(id = "orphan-$uid", uid = uid, title = "Shared", isFavourite = true))
         awaitRecipe("orphan-$uid")
 
         repository.removeRecipeUid("orphan-$uid")
@@ -146,17 +146,24 @@ class RecipeRepositoryImplIntegrationTest {
         assertEquals("", orphan.uid)
         assertTrue(repository.loadUserRecipes(uid).none { it.id == "orphan-$uid" })
         // Regression: an explicit `uid: null` would make toObject() throw for the whole query.
-        assertTrue(repository.loadAllRecipes().any { it.id == "orphan-$uid" })
+        assertTrue(repository.loadCommunityRecipes().any { it.id == "orphan-$uid" })
     }
 
     @Test
-    fun loadRecipes_areSortedNewestFirst() = runBlocking {
+    fun loadRecipes_areSortedNewestFirst_andLimited() = runBlocking {
         val uid = signInAsNewUser()
-        repository.saveRecipe(Recipe(id = "late-$uid", uid = uid, title = "late", updatedAt = "2026-02-01T00:00:00Z"))
-        repository.saveRecipe(Recipe(id = "early-$uid", uid = uid, title = "early", updatedAt = "2026-01-01T00:00:00Z"))
+        fun recipe(name: String, updatedAt: String, isFavourite: Boolean = true) =
+            Recipe(id = "$name-$uid", uid = uid, title = name, updatedAt = updatedAt, isFavourite = isFavourite)
+        repository.saveRecipe(recipe("early", "2026-01-01T00:00:00Z"))
+        repository.saveRecipe(recipe("late", "2026-02-01T00:00:00Z"))
+        repository.saveRecipe(recipe("private", "2026-03-01T00:00:00Z", isFavourite = false))
 
-        val mine = awaitCondition({ repository.loadUserRecipes(uid) }) { it.size == 2 }
-        assertEquals(listOf("late", "early"), mine.map { it.title })
-        assertEquals(listOf("late", "early"), repository.loadAllRecipes().filter { it.uid == uid }.map { it.title })
+        val mine = awaitCondition({ repository.loadUserRecipes(uid) }) { it.size == 3 }
+        assertEquals(listOf("private", "late", "early"), mine.map { it.title })
+        assertEquals(listOf("late", "early"), repository.loadUserFavourites(uid, limit = 5).map { it.title })
+        assertEquals(listOf("late"), repository.loadUserFavourites(uid, limit = 1).map { it.title })
+        val community = repository.loadCommunityRecipes().filter { it.uid == uid }
+        assertEquals(listOf("late", "early"), community.map { it.title })
+        assertEquals(1, repository.loadCommunityRecipes(limit = 1).size)
     }
 }

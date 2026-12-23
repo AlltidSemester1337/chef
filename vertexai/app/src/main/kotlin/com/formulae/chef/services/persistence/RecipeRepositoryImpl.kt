@@ -9,7 +9,9 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 class RecipeRepositoryImpl(
     private val firestore: FirebaseFirestore = FirebaseInstance.firestore
@@ -31,20 +33,27 @@ class RecipeRepositoryImpl(
         }
     }
 
-    override suspend fun loadUserRecipes(uid: String): List<Recipe> {
-        return recipes.whereEqualTo("uid", uid)
-            .get()
-            .await()
-            .documents
-            .toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
-            .sortedByDescending { it.updatedAtTimestamp }
-    }
+    // Sorted client-side: every recipe is read anyway, so an index would not save anything.
+    override suspend fun loadUserRecipes(uid: String): List<Recipe> =
+        load(recipes.whereEqualTo("uid", uid)).sortedByDescending { it.updatedAtTimestamp }
 
-    // Newest first, sorted client-side to avoid a composite index. The collection screen shows this order.
-    override suspend fun loadAllRecipes(): List<Recipe> {
-        return recipes.get().await().documents
-            .toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
-            .sortedByDescending { it.updatedAtTimestamp }
+    // This query and the next need the composite indexes in firestore.indexes.json.
+    override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
+        load(recipes.whereEqualTo("uid", uid).newestFavourites(limit))
+
+    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> = load(recipes.newestFavourites(limit))
+
+    private fun Query.newestFavourites(limit: Int): Query =
+        whereEqualTo("isFavourite", true)
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .limit(limit.toLong())
+
+    // Mapping many documents takes time, so it is kept off the main thread.
+    private suspend fun load(query: Query): List<Recipe> {
+        val documents = query.get().await().documents
+        return withContext(Dispatchers.Default) {
+            documents.toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
+        }
     }
 
     override fun removeRecipe(recipeId: String) {

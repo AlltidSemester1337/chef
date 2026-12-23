@@ -12,6 +12,11 @@ import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -93,21 +98,69 @@ class CollectionViewModel(
 
     val isRecipeOwner: Boolean get() = _selectedRecipe.value?.isOwnedBy(currentUid) == true
 
-    private var recipes: List<Recipe> = emptyList()
+    // What the screen shows is loaded in parts, so that no part reads the whole collection.
+    private var ownRecipes: List<Recipe> = emptyList()
+    private var communityRecipes: List<Recipe> = emptyList()
+
+    // Recipes in the user's lists that are in neither of the above, e.g. older community recipes.
+    private var listedRecipes: List<Recipe> = emptyList()
+    private var communityJob: Job? = null
+
+    private val recipes: List<Recipe>
+        get() = (ownRecipes + communityRecipes + listedRecipes)
+            .distinctBy { it.id }
+            .sortedByDescending { it.updatedAtTimestamp }
+
     private var cookingRecipeId: String? = null
     private var currentUid: String? = null
     private var hasBeenShown = false
 
     init {
-        fetchRecipes()
+        communityJob = viewModelScope.launch { fetchCommunityRecipes() }
     }
 
-    private fun fetchRecipes() {
-        viewModelScope.launch {
-            recipes = repository.loadAllRecipes()
-            _uiState.value = CollectionUiState(recipes = recipes)
-        }
+    private fun publishRecipes() {
+        _uiState.value = CollectionUiState(recipes = recipes)
     }
+
+    private suspend fun fetchCommunityRecipes() {
+        communityRecipes = loadOrNull("community recipes") { repository.loadCommunityRecipes() } ?: return
+        publishRecipes()
+    }
+
+    private suspend fun fetchOwnRecipes(uid: String) {
+        val loaded = loadOrNull("the user's recipes") { repository.loadUserRecipes(uid) } ?: return
+        if (uid != currentUid) return
+        ownRecipes = loaded
+        publishRecipes()
+    }
+
+    private suspend fun fetchLists(uid: String) {
+        val loaded = loadOrNull("lists") { listRepository.loadUserLists(uid) } ?: return
+        if (uid == currentUid) _lists.value = loaded
+    }
+
+    /** Run after the other parts, so that only recipes missing from them are fetched one by one. */
+    private suspend fun fetchMissingListedRecipes() {
+        val missingIds = _lists.value.flatMap { it.recipeIds }.toSet() - recipes.mapNotNull { it.id }.toSet()
+        if (missingIds.isEmpty()) return
+        val loaded = coroutineScope {
+            missingIds.map { id -> async { loadOrNull("recipe $id") { repository.getRecipeById(id) } } }.awaitAll()
+        }
+        listedRecipes = (listedRecipes + loaded.filterNotNull()).distinctBy { it.id }
+        publishRecipes()
+    }
+
+    /** A failed load is logged and leaves what is already shown in place. */
+    private suspend fun <T> loadOrNull(what: String, load: suspend () -> T?): T? =
+        try {
+            load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CollectionViewModel", "Failed to load $what", e)
+            null
+        }
 
     /**
      * Called each time the collection screen enters composition. The ViewModel outlives the screen
@@ -116,22 +169,38 @@ class CollectionViewModel(
      * The previous list stays visible until the reload completes.
      */
     fun onCollectionShown() {
-        if (hasBeenShown) fetchRecipes() else hasBeenShown = true
-    }
-
-    fun setCurrentUser(uid: String?) {
-        currentUid = uid
-        if (uid != null) {
-            fetchLists()
-        } else {
-            _lists.value = emptyList()
+        if (!hasBeenShown) {
+            hasBeenShown = true
+            return
+        }
+        val uid = currentUid
+        val community = viewModelScope.launch { fetchCommunityRecipes() }
+        communityJob = community
+        viewModelScope.launch {
+            if (uid != null) fetchOwnRecipes(uid)
+            community.join()
+            fetchMissingListedRecipes()
         }
     }
 
-    private fun fetchLists() {
-        val uid = currentUid ?: return
+    fun setCurrentUser(uid: String?) {
+        val isNewUser = uid != currentUid
+        currentUid = uid
+        if (isNewUser) {
+            // The previous user's recipes may be private, so they must not stay on screen.
+            ownRecipes = emptyList()
+            listedRecipes = emptyList()
+            _lists.value = emptyList()
+            publishRecipes()
+        }
+        if (uid == null) return
         viewModelScope.launch {
-            _lists.value = listRepository.loadUserLists(uid)
+            coroutineScope {
+                launch { fetchLists(uid) }
+                if (isNewUser) launch { fetchOwnRecipes(uid) }
+            }
+            communityJob?.join()
+            fetchMissingListedRecipes()
         }
     }
 
@@ -234,8 +303,10 @@ class CollectionViewModel(
             repository.removeRecipeUid(recipeId)
         }
         _selectedRecipe.value = null
-        recipes = recipes.filter { it.id != recipeId }
-        _uiState.value = CollectionUiState(recipes = recipes)
+        ownRecipes = ownRecipes.filter { it.id != recipeId }
+        communityRecipes = communityRecipes.filter { it.id != recipeId }
+        listedRecipes = listedRecipes.filter { it.id != recipeId }
+        publishRecipes()
         resetVariantState()
     }
 
