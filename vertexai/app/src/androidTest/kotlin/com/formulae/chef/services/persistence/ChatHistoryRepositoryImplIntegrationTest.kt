@@ -30,7 +30,12 @@ class ChatHistoryRepositoryImplIntegrationTest {
         repository.saveNewEntries(
             listOf(
                 Content(role = "user", parts = listOf(Part("What can I cook tonight?"))),
-                Content(role = "model", parts = listOf(Part("Here are some ideas...")))
+                Content(
+                    role = "model",
+                    parts = listOf(Part("Here are some ideas...")),
+                    aiGenerated = true,
+                    aiModel = "vendor/some-model"
+                )
             )
         )
 
@@ -38,6 +43,8 @@ class ChatHistoryRepositoryImplIntegrationTest {
         assertEquals(listOf("user", "model"), loaded.map { it.role })
         assertEquals("What can I cook tonight?", loaded[0].parts.first().text)
         assertEquals("Here are some ideas...", loaded[1].parts.first().text)
+        assertEquals(listOf(null, true), loaded.map { it.aiGenerated })
+        assertEquals(listOf(null, "vendor/some-model"), loaded.map { it.aiModel })
     }
 
     @Test

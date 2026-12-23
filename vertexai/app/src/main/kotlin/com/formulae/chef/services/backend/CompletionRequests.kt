@@ -28,8 +28,14 @@ object CompletionRequests {
             .toString()
     }
 
-    /** Extracts `content` from a 200 response body `{"content": "..."}`. */
-    fun parseResponse(responseBody: String): String = JSONObject(responseBody).getString("content")
+    /** Parses a 200 response body `{"content": "...", "model": "..."}`. */
+    fun parseResponse(responseBody: String): Completion {
+        val json = JSONObject(responseBody)
+        return Completion(
+            content = json.getString("content"),
+            model = if (json.isNull("model")) null else json.getString("model")
+        )
+    }
 
     private fun toWireRole(role: String): String = when (role) {
         "user" -> "user"

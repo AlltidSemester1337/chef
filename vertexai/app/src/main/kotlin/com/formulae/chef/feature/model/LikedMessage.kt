@@ -9,7 +9,10 @@ data class LikedMessage(
     var text: String = "",
     @get:Exclude
     @set:Exclude
-    var likedAt: String = ""
+    var likedAt: String = "",
+    // Origin of the text; null = unknown, not "written by a person". See .ai/firestore-schema.md.
+    var aiGenerated: Boolean? = null,
+    var aiModel: String? = null
 ) {
     /** Firestore mapping of [likedAt], stored as a Timestamp. */
     @get:PropertyName("likedAt")

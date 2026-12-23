@@ -21,11 +21,13 @@ class ChatHistoryRepositoryImpl(
         val now = Instant.now()
         newEntries.forEachIndexed { index, entry ->
             val createdAt = now.plusNanos(index * 1_000L)
-            val data = mapOf(
+            val data = mutableMapOf<String, Any>(
                 "role" to entry.role,
                 "parts" to entry.parts.map { mapOf("text" to it.text) },
                 CREATED_AT to Timestamp(createdAt.epochSecond, createdAt.nano)
             )
+            entry.aiGenerated?.let { data["aiGenerated"] = it }
+            entry.aiModel?.let { data["aiModel"] = it }
             chatHistory.document().set(data).addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     Log.d("Firestore", "entry saved successfully!")

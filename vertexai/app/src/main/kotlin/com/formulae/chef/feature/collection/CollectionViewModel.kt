@@ -85,7 +85,9 @@ class CollectionViewModel(
             difficulty = variant.difficulty,
             instructions = variant.instructions,
             tipsAndTricks = variant.tipsAndTricks,
-            updatedAt = variant.createdAt
+            updatedAt = variant.createdAt,
+            aiGenerated = variant.aiGenerated,
+            aiModel = variant.aiModel
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -331,7 +333,9 @@ class CollectionViewModel(
             ingredients = recipe.ingredients,
             difficulty = recipe.difficulty,
             instructions = recipe.instructions,
-            tipsAndTricks = recipe.tipsAndTricks
+            tipsAndTricks = recipe.tipsAndTricks,
+            aiGenerated = recipe.aiGenerated,
+            aiModel = recipe.aiModel
         )
         viewModelScope.launch {
             val newId = variantRepository.saveVariant(recipeId, variant)

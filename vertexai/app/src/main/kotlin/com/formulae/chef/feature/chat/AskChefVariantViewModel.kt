@@ -9,6 +9,7 @@ import com.formulae.chef.feature.model.Recipes
 import com.formulae.chef.services.backend.AiCompletionService
 import com.formulae.chef.services.backend.AiPurpose
 import com.formulae.chef.services.backend.BackendException
+import com.formulae.chef.services.backend.Completion
 import com.formulae.chef.services.persistence.Content
 import com.formulae.chef.services.persistence.Part
 import com.google.gson.Gson
@@ -41,11 +42,11 @@ class AskChefVariantViewModel(
         viewModelScope.launch {
             _state.value = State.Loading
             _state.value = try {
-                val adjustedText = complete(AiPurpose.RECIPE_ADJUST, buildAdjustPrompt(recipe, userRequest))
-                val jsonText = complete(AiPurpose.DERIVE_RECIPE_JSON, adjustedText)
-                val recipes = Gson().fromJson(jsonText, Recipes::class.java).recipes
+                val adjustedText = complete(AiPurpose.RECIPE_ADJUST, buildAdjustPrompt(recipe, userRequest)).content
+                val derived = complete(AiPurpose.DERIVE_RECIPE_JSON, adjustedText)
+                val recipes = Gson().fromJson(derived.content, Recipes::class.java).recipes
                 if (recipes.isEmpty()) throw IllegalStateException("No recipe in JSON response")
-                State.Success(recipes.first())
+                State.Success(recipes.first().copyOf(aiGenerated = true, aiModel = derived.model))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackendException.QuotaExceeded) {
@@ -59,7 +60,7 @@ class AskChefVariantViewModel(
         }
     }
 
-    private suspend fun complete(purpose: AiPurpose, prompt: String): String =
+    private suspend fun complete(purpose: AiPurpose, prompt: String): Completion =
         aiService.complete(purpose, listOf(Content(role = "user", parts = listOf(Part(prompt)))))
 
     fun reset() {

@@ -112,8 +112,8 @@ fun ChefOverlay(
             }
 
             Text(
-                text = "AI-generated recipes may contain mistakes — use your own judgment on " +
-                    "cooking times and food safety.",
+                text = "$CHAT_AI_NOTICE Its recipes may contain mistakes — use your own judgment " +
+                    "on cooking times and food safety.",
                 style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )

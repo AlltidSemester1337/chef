@@ -34,7 +34,10 @@ data class Recipe(
     @set:PropertyName("isFavourite")
     var isFavourite: Boolean = false,
     var copyId: String? = null,
-    var tags: List<String> = emptyList()
+    var tags: List<String> = emptyList(),
+    // Origin of the text; null = unknown, not "written by a person". See .ai/firestore-schema.md.
+    var aiGenerated: Boolean? = null,
+    var aiModel: String? = null
 ) {
     /** Firestore mapping of [updatedAt], stored as a Timestamp. */
     @get:PropertyName("updatedAt")
@@ -63,7 +66,9 @@ data class Recipe(
         updatedAt: String = this.updatedAt,
         isFavourite: Boolean = this.isFavourite,
         copyId: String? = this.copyId,
-        tags: List<String> = this.tags
+        tags: List<String> = this.tags,
+        aiGenerated: Boolean? = this.aiGenerated,
+        aiModel: String? = this.aiModel
     ): Recipe {
         return Recipe(
             id,
@@ -83,7 +88,9 @@ data class Recipe(
             updatedAt,
             isFavourite,
             copyId,
-            tags
+            tags,
+            aiGenerated,
+            aiModel
         )
     }
 }

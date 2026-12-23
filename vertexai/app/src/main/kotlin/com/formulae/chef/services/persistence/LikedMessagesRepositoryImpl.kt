@@ -24,10 +24,12 @@ class LikedMessagesRepositoryImpl(
         }
     }
 
-    override fun saveLikedMessage(text: String): String? {
+    override fun saveLikedMessage(text: String, aiGenerated: Boolean?, aiModel: String?): String? {
         val entry = LikedMessage(
             text = text,
-            likedAt = ZonedDateTime.now(ZoneOffset.UTC).toString()
+            likedAt = ZonedDateTime.now(ZoneOffset.UTC).toString(),
+            aiGenerated = aiGenerated,
+            aiModel = aiModel
         )
         val ref = likedMessages.document()
         ref.set(entry)

@@ -19,9 +19,9 @@ class LikedMessagesStoreTest {
 
         override suspend fun loadLikedMessages(): List<Pair<String, LikedMessage>> = stored.toList()
 
-        override fun saveLikedMessage(text: String): String {
+        override fun saveLikedMessage(text: String, aiGenerated: Boolean?, aiModel: String?): String {
             val key = "key-${nextKey++}"
-            stored += key to LikedMessage(text = text, likedAt = "now")
+            stored += key to LikedMessage(text, "now", aiGenerated, aiModel)
             return key
         }
 
@@ -42,6 +42,19 @@ class LikedMessagesStoreTest {
 
         assertTrue("Great recipe" in store.likedTexts())
         assertEquals(listOf("Great recipe"), repo.stored.map { it.second.text })
+    }
+
+    @Test
+    fun `a like keeps the origin of the reply, in the repository and the cache`() {
+        val repo = FakeLikedMessagesRepository()
+        val store = store(repo)
+
+        store.setLiked("AI reply", liked = true, aiGenerated = true, aiModel = "vendor/some-model")
+        store.setLiked("Unknown origin", liked = true)
+
+        val expected = listOf(true to "vendor/some-model", null to null)
+        assertEquals(expected, repo.stored.map { it.second.aiGenerated to it.second.aiModel })
+        assertEquals(expected, store.entries.map { it.second.aiGenerated to it.second.aiModel })
     }
 
     @Test

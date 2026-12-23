@@ -56,7 +56,7 @@ class UserCollectionsRepositoriesIntegrationTest {
     fun likedMessages_saveLoadDelete() = runBlocking {
         val repository = LikedMessagesRepositoryImpl(uid = signInAsNewUser(), firestore = firestore)
 
-        val firstId = repository.saveLikedMessage("Första")!!
+        val firstId = repository.saveLikedMessage("Första", aiGenerated = true, aiModel = "vendor/some-model")!!
         awaitCondition({ repository.loadLikedMessages() }) { it.size == 1 }
         repository.saveLikedMessage("Andra")
 
@@ -64,6 +64,8 @@ class UserCollectionsRepositoriesIntegrationTest {
         assertEquals(listOf("Första", "Andra"), liked.map { it.second.text })
         assertEquals(firstId, liked[0].first)
         assertTrue(liked[0].second.likedAt.isNotBlank())
+        assertEquals(listOf(true, null), liked.map { it.second.aiGenerated })
+        assertEquals(listOf("vendor/some-model", null), liked.map { it.second.aiModel })
 
         repository.deleteMessages(listOf(firstId))
         val remaining = awaitCondition({ repository.loadLikedMessages() }) { it.size == 1 }
@@ -80,12 +82,20 @@ class UserCollectionsRepositoriesIntegrationTest {
 
         val variantId = repository.saveVariant(
             recipeId,
-            RecipeVariant(label = "Vegansk", title = "Vegansk bas", createdAt = "2026-10-08T07:24:00Z")
+            RecipeVariant(
+                label = "Vegansk",
+                title = "Vegansk bas",
+                createdAt = "2026-10-08T07:24:00Z",
+                aiGenerated = true,
+                aiModel = "vendor/some-model"
+            )
         )
         val loaded = repository.loadVariantsForRecipe(recipeId).single()
         assertEquals(variantId, loaded.id)
         assertEquals("2026-10-08T07:24:00Z", loaded.createdAt)
         assertFalse(loaded.isPinned)
+        assertEquals(true, loaded.aiGenerated)
+        assertEquals("vendor/some-model", loaded.aiModel)
 
         repository.updateVariantIsPinned(recipeId, variantId, true)
         assertTrue(

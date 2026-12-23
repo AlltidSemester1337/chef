@@ -1,6 +1,8 @@
 package com.formulae.chef.feature.chat.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -8,7 +10,9 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +40,9 @@ import com.formulae.chef.ui.theme.TextPrimary
 
 private val HeaderShadowHeight = 4.dp
 
+/** Always visible: people must be told that they are talking to an AI (EU AI Act, article 50(1)). */
+internal const val CHAT_AI_NOTICE = "You're chatting with an AI assistant."
+
 internal const val CHAT_AI_DISCLAIMER =
     "Chef's recipes are AI-generated and may contain mistakes — " +
         "always use your own judgment on cooking times and food safety."
@@ -45,6 +52,7 @@ internal const val CHAT_AI_DISCLAIMER =
  *
  * Actions: an info (?) icon that opens the AI-content disclaimer, then the close (X), which is
  * always right-most. Further actions (e.g. a search icon, #66) go between the two.
+ * Below the title: [CHAT_AI_NOTICE].
  */
 @Composable
 fun ChatTopBar(
@@ -75,32 +83,40 @@ fun ChatTopBar(
                 )
             }
     ) {
-        ChefTopBar(
-            title = "Chat with Chef",
-            navigationIcon = {
-                Image(
-                    painter = painterResource(R.drawable.logo),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                )
-            },
-            actions = {
-                IconButton(onClick = { showDisclaimer = true }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.HelpOutline,
-                        contentDescription = "About AI-generated recipes",
-                        tint = Terracotta600
+        Column {
+            ChefTopBar(
+                title = "Chat with Chef",
+                navigationIcon = {
+                    Image(
+                        painter = painterResource(R.drawable.logo),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
                     )
+                },
+                actions = {
+                    IconButton(onClick = { showDisclaimer = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = "About AI-generated recipes",
+                            tint = Terracotta600
+                        )
+                    }
+                    // Future header actions (e.g. search, #66) go here, left of the close button.
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "Close chat", tint = TextPrimary)
+                    }
                 }
-                // Future header actions (e.g. search, #66) go here, left of the close button.
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Close chat", tint = TextPrimary)
-                }
-            }
-        )
+            )
+            Text(
+                text = CHAT_AI_NOTICE,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextPrimary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            )
+        }
     }
 
     if (showDisclaimer) {

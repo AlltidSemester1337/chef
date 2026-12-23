@@ -35,6 +35,7 @@ import com.formulae.chef.services.authentication.UserSessionService
 import com.formulae.chef.services.backend.AiCompletionService
 import com.formulae.chef.services.backend.AiPurpose
 import com.formulae.chef.services.backend.BackendException
+import com.formulae.chef.services.backend.Completion
 import com.formulae.chef.services.backend.RecipeImageService
 import com.formulae.chef.services.persistence.ChatHistoryRepository
 import com.formulae.chef.services.persistence.ChatHistoryRepositoryImpl
@@ -222,7 +223,9 @@ class ChatViewModel(
                     text = text,
                     participant = if (content.role == "user") Participant.USER else Participant.MODEL,
                     isPending = false,
-                    isLiked = content.role == "model" && text in likedTexts
+                    isLiked = content.role == "model" && text in likedTexts,
+                    aiGenerated = content.aiGenerated,
+                    aiModel = content.aiModel
                 )
             }
         )
@@ -242,10 +245,16 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 // The backend counts this call against the beta quota.
-                val modelResponse = aiService.complete(AiPurpose.CHAT, _chatHistory.value + newUserContent)
+                val completion = aiService.complete(AiPurpose.CHAT, _chatHistory.value + newUserContent)
+                val modelResponse = completion.content
                 _uiState.value.replaceLastPendingMessage()
 
-                val newModelContent = Content(role = "model", parts = listOf(Part(modelResponse)))
+                val newModelContent = Content(
+                    role = "model",
+                    parts = listOf(Part(modelResponse)),
+                    aiGenerated = true,
+                    aiModel = completion.model
+                )
                 _chatHistory.value += newUserContent
                 _chatHistory.value += newModelContent
                 _chatHistoryPersistenceImpl.saveNewEntries(listOf(newUserContent, newModelContent))
@@ -273,7 +282,9 @@ class ChatViewModel(
                     _uiState.value.addMessage(
                         ChatMessage(
                             text = modelResponse,
-                            participant = Participant.MODEL
+                            participant = Participant.MODEL,
+                            aiGenerated = true,
+                            aiModel = completion.model
                         )
                     )
                 }
@@ -302,7 +313,7 @@ class ChatViewModel(
     fun onMessageLiked(message: ChatMessage) {
         if (!::_likedMessages.isInitialized) return
         val newLiked = !message.isLiked
-        _likedMessages.setLiked(message.text, newLiked)
+        _likedMessages.setLiked(message.text, newLiked, message.aiGenerated, message.aiModel)
         _uiState.value.updateMessageLiked(message.id, isLiked = newLiked)
     }
 
@@ -314,7 +325,7 @@ class ChatViewModel(
             } else {
                 "User message: $userMessage"
             }
-            val responseText = completeSingle(AiPurpose.EXTRACT_PREFERENCES, prompt)
+            val responseText = completeSingle(AiPurpose.EXTRACT_PREFERENCES, prompt).content
             val gson = Gson()
             val result = gson.fromJson(responseText, PreferenceDetectionResult::class.java)
             if (result.detected && result.updatedSummary.isNotBlank()) {
@@ -360,7 +371,7 @@ class ChatViewModel(
                 }
                 append("Chat transcript to summarize:\n$transcript")
             }
-            val newSummary = completeSingle(AiPurpose.COMPACT_HISTORY, prompt).trim()
+            val newSummary = completeSingle(AiPurpose.COMPACT_HISTORY, prompt).content.trim()
             if (newSummary.isNotBlank()) {
                 val updatedPrefs = UserPreferences(
                     summary = newSummary,
@@ -377,27 +388,8 @@ class ChatViewModel(
         }
     }
 
-    private suspend fun extractRecipeDetailsFromMessage(messageText: String): List<Recipe> {
-        val recipesJsonText = completeSingle(AiPurpose.DERIVE_RECIPE_JSON, messageText)
-        val gson = Gson()
-        val recipesWrapper = gson.fromJson(recipesJsonText, Recipes::class.java)
-        return recipesWrapper.recipes.map { recipe ->
-            val title = recipe.title.replace("##", "").trim()
-            val summary = recipe.summary.replace("##", "").trim()
-            val ingredients = recipe.ingredients
-            val instructions = recipe.instructions
-            if (title.isEmpty() || summary.isEmpty() || ingredients.isEmpty() || instructions.isEmpty()) {
-                // No recipe content in the message: it ends up in logs.
-                throw Exception("Derived recipe is missing title, summary, ingredients or instructions")
-            }
-            recipe.copyOf(
-                id = UUID.randomUUID().toString(),
-                title = title,
-                summary = summary,
-                updatedAt = ZonedDateTime.now(ZoneOffset.UTC).toString()
-            )
-        }
-    }
+    private suspend fun extractRecipeDetailsFromMessage(messageText: String): List<Recipe> =
+        parseDerivedRecipes(completeSingle(AiPurpose.DERIVE_RECIPE_JSON, messageText))
 
     private suspend fun generateImagesForMessage(messageId: String, recipes: List<Recipe>) {
         coroutineScope {
@@ -530,10 +522,36 @@ class ChatViewModel(
         }
 
     /** One-shot completion: [prompt] as the only user message. */
-    private suspend fun completeSingle(purpose: AiPurpose, prompt: String): String =
+    private suspend fun completeSingle(purpose: AiPurpose, prompt: String): Completion =
         aiService.complete(purpose, listOf(Content(role = "user", parts = listOf(Part(prompt)))))
 
     companion object {
+        /**
+         * Recipes from a [AiPurpose.DERIVE_RECIPE_JSON] completion, marked as AI-generated.
+         *
+         * @throws Exception if a recipe lacks title, summary, ingredients or instructions.
+         */
+        fun parseDerivedRecipes(completion: Completion): List<Recipe> =
+            Gson().fromJson(completion.content, Recipes::class.java).recipes.map { recipe ->
+                val title = recipe.title.replace("##", "").trim()
+                val summary = recipe.summary.replace("##", "").trim()
+                if (
+                    title.isEmpty() || summary.isEmpty() ||
+                    recipe.ingredients.isEmpty() || recipe.instructions.isEmpty()
+                ) {
+                    // No recipe content in the message: it ends up in logs.
+                    throw Exception("Derived recipe is missing title, summary, ingredients or instructions")
+                }
+                recipe.copyOf(
+                    id = UUID.randomUUID().toString(),
+                    title = title,
+                    summary = summary,
+                    updatedAt = ZonedDateTime.now(ZoneOffset.UTC).toString(),
+                    aiGenerated = true,
+                    aiModel = completion.model
+                )
+            }
+
         fun recipeContextGreeting(recipeTitle: String): String =
             "Ask me about or adjust something in the recipe \"${recipeTitle.trim()}\"."
 

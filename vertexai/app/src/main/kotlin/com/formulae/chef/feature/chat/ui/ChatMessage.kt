@@ -32,5 +32,8 @@ data class ChatMessage(
     var isLiked: Boolean = false,
     val recipes: List<Recipe> = emptyList(),
     val starredRecipeIds: Set<String> = emptySet(),
-    val failedImageRecipeIds: Set<String> = emptySet()
+    val failedImageRecipeIds: Set<String> = emptySet(),
+    // Null for the app's own texts (greetings, errors) and when the origin is unknown.
+    val aiGenerated: Boolean? = null,
+    val aiModel: String? = null
 )
