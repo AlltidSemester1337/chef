@@ -10,16 +10,17 @@ import kotlinx.coroutines.CompletableDeferred
 class FakeAiCompletionService(
     var reply: String = "Model answer",
     var failure: Exception? = null,
-    var gate: CompletableDeferred<Unit>? = null
+    var gate: CompletableDeferred<Unit>? = null,
+    var model: String? = "vendor/some-model"
 ) : AiCompletionService {
     val replies = mutableMapOf<AiPurpose, String>()
     val failures = mutableMapOf<AiPurpose, Exception>()
     val calls = mutableListOf<Pair<AiPurpose, List<Content>>>()
 
-    override suspend fun complete(purpose: AiPurpose, messages: List<Content>): String {
+    override suspend fun complete(purpose: AiPurpose, messages: List<Content>): Completion {
         calls += purpose to messages.toList()
         gate?.await()
         (failures[purpose] ?: failure)?.let { throw it }
-        return replies[purpose] ?: reply
+        return Completion(replies[purpose] ?: reply, model)
     }
 }

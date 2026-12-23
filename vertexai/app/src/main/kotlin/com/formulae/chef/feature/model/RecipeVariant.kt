@@ -25,7 +25,10 @@ data class RecipeVariant(
     @set:PropertyName("difficulty")
     var difficulty: Difficulty? = Difficulty.EASY,
     var instructions: List<String> = listOf(),
-    var tipsAndTricks: String? = null
+    var tipsAndTricks: String? = null,
+    // Origin of the text; null = unknown, not "written by a person". See .ai/firestore-schema.md.
+    var aiGenerated: Boolean? = null,
+    var aiModel: String? = null
 ) {
     /** Firestore mapping of [createdAt], stored as a Timestamp. */
     @get:PropertyName("createdAt")

@@ -117,7 +117,19 @@ class CompletionRequestsTest {
     // --- parseResponse ---
 
     @Test
-    fun parseResponse_returnsContent() {
-        assertEquals("Hello!", CompletionRequests.parseResponse("""{"content":"Hello!"}"""))
+    fun parseResponse_returnsContentAndModel() {
+        assertEquals(
+            Completion("Hello!", "vendor/some-model"),
+            CompletionRequests.parseResponse("""{"content":"Hello!","model":"vendor/some-model"}""")
+        )
+    }
+
+    @Test
+    fun parseResponse_modelMayBeMissingOrNull() {
+        assertEquals(Completion("Hello!", null), CompletionRequests.parseResponse("""{"content":"Hello!"}"""))
+        assertEquals(
+            Completion("Hello!", null),
+            CompletionRequests.parseResponse("""{"content":"Hello!","model":null}""")
+        )
     }
 }

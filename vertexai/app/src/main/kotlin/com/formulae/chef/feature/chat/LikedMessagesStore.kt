@@ -24,13 +24,16 @@ class LikedMessagesStore(
 
     fun likedTexts(): Set<String> = entries.map { (_, msg) -> msg.text }.toSet()
 
-    /** Persists the liked/un-liked state of a model response identified by its [text]. */
-    fun setLiked(text: String, liked: Boolean) {
+    /**
+     * Persists the liked/un-liked state of a model response identified by its [text]. The origin
+     * ([aiGenerated], [aiModel]) is stored with a new like.
+     */
+    fun setLiked(text: String, liked: Boolean, aiGenerated: Boolean? = null, aiModel: String? = null) {
         val matching = entries.filter { (_, msg) -> msg.text == text }
         if (liked) {
             if (matching.isNotEmpty()) return
-            val key = repository.saveLikedMessage(text) ?: ""
-            entries = entries + (key to LikedMessage(text = text, likedAt = now()))
+            val key = repository.saveLikedMessage(text, aiGenerated, aiModel) ?: ""
+            entries = entries + (key to LikedMessage(text, now(), aiGenerated, aiModel))
         } else {
             if (matching.isEmpty()) return
             val ids = matching.map { it.first }.filter { it.isNotBlank() }

@@ -787,6 +787,30 @@ class CollectionViewModelTest {
     }
 
     @Test
+    fun `a saved variant and its displayed recipe keep the origin of the text`() = runTest(testDispatcher) {
+        for (origin in listOf(true to "vendor/some-model", null to null)) {
+            val viewModel = CollectionViewModel(
+                FakeRecipeRepository(sampleRecipes),
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(autoAssignIds = true)
+            )
+            viewModel.onRecipeSelected(sampleRecipes[0])
+            advanceUntilIdle()
+
+            viewModel.onSaveVariant(
+                "New",
+                sampleRecipes[0].copyOf(aiGenerated = origin.first, aiModel = origin.second)
+            )
+            advanceUntilIdle()
+
+            val saved = viewModel.variants.value.single()
+            assertEquals(origin, saved.aiGenerated to saved.aiModel)
+            val displayed = viewModel.displayedRecipe.value!!
+            assertEquals(origin, displayed.aiGenerated to displayed.aiModel)
+        }
+    }
+
+    @Test
     fun `clearSelectedRecipe resets variants and selectedVariantId`() = runTest(testDispatcher) {
         val v1 = RecipeVariant(id = "v1", label = "A")
         val (viewModel, _) = makeViewModel(variants = mapOf("1" to listOf(v1)))

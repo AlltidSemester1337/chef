@@ -27,6 +27,15 @@ class ChatTopBarTest {
     }
 
     @Test
+    fun aiNoticeIsAlwaysVisible() {
+        composeTestRule.setContent {
+            ChatTopBar(onClose = {})
+        }
+
+        composeTestRule.onNodeWithText(CHAT_AI_NOTICE).assertIsDisplayed()
+    }
+
+    @Test
     fun infoIconOpensAndClosesDisclaimerDialog() {
         composeTestRule.setContent {
             ChatTopBar(onClose = {})

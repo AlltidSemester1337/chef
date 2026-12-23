@@ -5,10 +5,16 @@ import com.formulae.chef.feature.model.CookingResource
 import com.formulae.chef.services.persistence.Content
 import org.json.JSONObject
 
+/**
+ * Text written by an AI model. [model] is stored with whatever is saved from it, to mark it as
+ * AI-generated; null when the backend does not say.
+ */
+data class Completion(val content: String, val model: String? = null)
+
 /** Generates text for a [purpose]. Seam for ViewModel tests. */
 fun interface AiCompletionService {
     /** @throws BackendException for error responses, `IOException` for network failures. */
-    suspend fun complete(purpose: AiPurpose, messages: List<Content>): String
+    suspend fun complete(purpose: AiPurpose, messages: List<Content>): Completion
 }
 
 /** Turns a sentence into MP3 audio. Seam for UI-layer code and tests. */
@@ -44,7 +50,7 @@ class ChefBackendClient(
     private val transport: BackendTransport = HttpUrlConnectionTransport()
 ) : AiCompletionService, TextToSpeechService, RecipeImageService, CookingResourcesService {
 
-    override suspend fun complete(purpose: AiPurpose, messages: List<Content>): String {
+    override suspend fun complete(purpose: AiPurpose, messages: List<Content>): Completion {
         val body = CompletionRequests.buildRequestBody(purpose, messages)
         val response = post("/v1/ai/complete", body, AI_READ_TIMEOUT_MS)
         return CompletionRequests.parseResponse(response.decodeToString())

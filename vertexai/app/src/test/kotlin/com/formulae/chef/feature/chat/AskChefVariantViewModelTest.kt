@@ -56,6 +56,8 @@ class AskChefVariantViewModelTest {
         assertEquals("Adjusted recipe text", ai.calls[1].second.single().parts.single().text)
         val state = viewModel.state.value as AskChefVariantViewModel.State.Success
         assertEquals("Vegetarian Carbonara", state.recipe.title)
+        assertEquals(true, state.recipe.aiGenerated)
+        assertEquals("vendor/some-model", state.recipe.aiModel)
     }
 
     @Test

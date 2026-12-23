@@ -83,7 +83,7 @@ class OverlayChatViewModel(
         viewModelScope.launch {
             try {
                 val messages = history + userContent
-                val response = aiService.complete(activePurpose, messages)
+                val response = aiService.complete(activePurpose, messages).content
                 history = messages + Content(role = "model", parts = listOf(Part(response)))
                 _uiState.value.addMessage(ChatMessage(text = response, participant = Participant.MODEL))
             } catch (e: CancellationException) {

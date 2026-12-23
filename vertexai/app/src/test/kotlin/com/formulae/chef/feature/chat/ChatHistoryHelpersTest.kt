@@ -3,9 +3,12 @@ package com.formulae.chef.feature.chat
 import com.formulae.chef.feature.model.Ingredient
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.UserPreferences
+import com.formulae.chef.services.backend.Completion
 import com.formulae.chef.services.persistence.Content
 import com.formulae.chef.services.persistence.Part
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -160,5 +163,34 @@ class ChatHistoryHelpersTest {
     fun buildRecipeContextEntries_modelTurnMatchesShownGreeting() {
         val modelText = ChatViewModel.buildRecipeContextEntries(recipe)[1].parts.first().text
         assertEquals(ChatViewModel.recipeContextGreeting("Healthier Moussaka"), modelText)
+    }
+
+    // --- parseDerivedRecipes ---
+
+    private val derivedJson = """{"recipes":[{"title":"## Soup","summary":"Warm",
+        "ingredients":[{"name":"water"}],"instructions":["Boil."],
+        "aiGenerated":false,"aiModel":"made up by the model"}]}"""
+
+    @Test
+    fun parseDerivedRecipes_marksRecipesWithTheModelThatWroteThem() {
+        val recipe = ChatViewModel.parseDerivedRecipes(Completion(derivedJson, "vendor/some-model")).single()
+
+        assertEquals("Soup", recipe.title)
+        assertEquals(true, recipe.aiGenerated)
+        assertEquals("vendor/some-model", recipe.aiModel)
+    }
+
+    @Test
+    fun parseDerivedRecipes_unknownModelIsStillMarkedAsAiGenerated() {
+        val recipe = ChatViewModel.parseDerivedRecipes(Completion(derivedJson, null)).single()
+
+        assertEquals(true, recipe.aiGenerated)
+        assertNull(recipe.aiModel)
+    }
+
+    @Test
+    fun parseDerivedRecipes_incompleteRecipeThrows() {
+        val json = """{"recipes":[{"title":"Soup","summary":"Warm","instructions":["Boil."]}]}"""
+        assertThrows(Exception::class.java) { ChatViewModel.parseDerivedRecipes(Completion(json)) }
     }
 }

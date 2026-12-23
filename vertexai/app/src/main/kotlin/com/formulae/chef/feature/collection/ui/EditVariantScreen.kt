@@ -358,7 +358,10 @@ internal fun EditVariantScreen(
                         ingredients = ingredients.map { (n, q, u) -> Ingredient(name = n, quantity = q, unit = u) },
                         instructions = instructions.filter { it.isNotBlank() },
                         nutrientsPerServing = nutrients.map { (n, q, u) -> Nutrient(name = n, quantity = q, unit = u) },
-                        updatedAt = baseRecipe.updatedAt
+                        updatedAt = baseRecipe.updatedAt,
+                        // An AI-generated text stays marked after a person has edited it.
+                        aiGenerated = baseRecipe.aiGenerated,
+                        aiModel = baseRecipe.aiModel
                     )
                     onSave(label.trim(), editedRecipe)
                 },
