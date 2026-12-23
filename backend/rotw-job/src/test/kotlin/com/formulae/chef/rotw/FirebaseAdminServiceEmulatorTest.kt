@@ -49,7 +49,9 @@ class FirebaseAdminServiceEmulatorTest {
         firestore.collection("video_generation_history").document("fav2").set(mapOf("selectedAt" to null)).get()
 
         assertEquals(setOf("fav1", "fav2"), service.loadFavouriteRecipes().map { it.id }.toSet())
-        assertEquals("lamm", service.loadFavouriteRecipes().first { it.id == "fav1" }.ingredients.single().name)
+        assertTrue(service.loadFavouriteRecipes().all { it.ingredients.isEmpty() }, "ingredients are not read")
+        assertEquals("lamm", service.loadRecipe("fav1")!!.ingredients.single().name)
+        assertEquals(null, service.loadRecipe("missing"))
         assertEquals(setOf("fav2"), service.loadSelectedRecipeIds())
 
         service.writeRecipeOfTheMonth(

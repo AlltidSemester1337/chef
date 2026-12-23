@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeOfTheMonth
 import com.formulae.chef.services.persistence.RecipeRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,25 +45,50 @@ class HomeScreenViewModel(
     private suspend fun fetchRecipes(uid: String?) {
         _isLoading.value = true
         try {
-            val all = repository.loadAllRecipes()
-            _userRecipes.value = all
-                .filter { it.uid == uid && it.isFavourite }
-                .shuffled()
-                .take(USER_RECIPE_COUNT)
-            _communityRecipes.value = all
-                .filter { it.isFavourite && it.copyId == null && it.uid != uid }
-                .shuffled()
-                .take(COMMUNITY_RECIPE_COUNT)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load recipes for dashboard", e)
+            coroutineScope {
+                launch { fetchUserRecipes(uid) }
+                launch { fetchCommunityRecipes(uid) }
+            }
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    private suspend fun fetchUserRecipes(uid: String?) {
+        if (uid == null) {
+            _userRecipes.value = emptyList()
+            return
+        }
+        try {
+            _userRecipes.value = repository.loadUserFavourites(uid, USER_RECIPE_POOL)
+                .shuffled()
+                .take(USER_RECIPE_COUNT)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load the user's recipes for dashboard", e)
+        }
+    }
+
+    private suspend fun fetchCommunityRecipes(uid: String?) {
+        try {
+            _communityRecipes.value = repository.loadCommunityRecipes()
+                .filter { it.copyId == null && it.uid != uid }
+                .shuffled()
+                .take(COMMUNITY_RECIPE_COUNT)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load community recipes for dashboard", e)
         }
     }
 
     companion object {
         const val USER_RECIPE_COUNT = 2
         const val COMMUNITY_RECIPE_COUNT = 6
+
+        // The shown recipes are picked at random among this many of the user's newest favourites.
+        const val USER_RECIPE_POOL = 20
         private const val TAG = "HomeScreenViewModel"
     }
 }

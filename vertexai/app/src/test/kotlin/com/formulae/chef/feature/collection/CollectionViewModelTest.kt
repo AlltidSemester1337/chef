@@ -3,6 +3,7 @@ package com.formulae.chef.feature.collection
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
+import com.formulae.chef.services.persistence.COMMUNITY_RECIPE_LIMIT
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
@@ -27,9 +28,16 @@ class CollectionViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private val sampleRecipes = listOf(
-        Recipe(id = "1", uid = "user-1", title = "Pasta Carbonara", summary = "Classic Italian"),
-        Recipe(id = "2", uid = "user-1", title = "Chicken Curry", summary = "Spicy and flavorful"),
-        Recipe(id = "3", uid = "user-2", title = "Caesar Salad", summary = "Fresh and crispy", copyId = "copy-3")
+        Recipe(id = "1", uid = "user-1", title = "Pasta Carbonara", summary = "Classic Italian", isFavourite = true),
+        Recipe(id = "2", uid = "user-1", title = "Chicken Curry", summary = "Spicy and flavorful", isFavourite = true),
+        Recipe(
+            id = "3",
+            uid = "user-2",
+            title = "Caesar Salad",
+            summary = "Fresh and crispy",
+            isFavourite = true,
+            copyId = "copy-3"
+        )
     )
 
     @Before
@@ -70,7 +78,7 @@ class CollectionViewModelTest {
         viewModel.onCollectionShown()
         advanceUntilIdle()
 
-        assertEquals(1, repository.loadAllCalls)
+        assertEquals(1, repository.communityCalls)
     }
 
     @Test
@@ -85,9 +93,73 @@ class CollectionViewModelTest {
         viewModel.onCollectionShown()
         advanceUntilIdle()
 
-        assertEquals(2, repository.loadAllCalls)
+        assertEquals(2, repository.communityCalls)
         assertEquals("Saved from chat", viewModel.uiState.value.recipes.first().title)
         assertEquals(sampleRecipes.size + 1, viewModel.uiState.value.recipes.size)
+    }
+
+    @Test
+    fun `own recipes are loaded when the user is known, each recipe shown once`() = runTest(testDispatcher) {
+        val private = Recipe(id = "private", uid = "user-1", title = "Not shared")
+        val foreign = Recipe(id = "foreign", uid = "user-2", title = "Not shared either")
+        val (viewModel, _) = makeViewModel(recipes = sampleRecipes + private + foreign)
+
+        viewModel.setCurrentUser("user-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf("1", "2", "3", "private"), viewModel.uiState.value.recipes.map { it.id }.sortedBy { it })
+    }
+
+    @Test
+    fun `the previous user's own recipes are removed when the user changes`() = runTest(testDispatcher) {
+        val private = Recipe(id = "private", uid = "user-1", title = "Not shared")
+        val (viewModel, _) = makeViewModel(recipes = sampleRecipes + private)
+        viewModel.setCurrentUser("user-1")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.recipes.any { it.id == "private" })
+
+        viewModel.setCurrentUser("user-2")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.recipes.none { it.id == "private" })
+
+        viewModel.setCurrentUser("user-1")
+        advanceUntilIdle()
+        viewModel.setCurrentUser(null)
+        assertTrue(viewModel.uiState.value.recipes.none { it.id == "private" })
+    }
+
+    @Test
+    fun `listed recipes outside the loaded ones are fetched by id`() = runTest(testDispatcher) {
+        val community = (1..COMMUNITY_RECIPE_LIMIT + 1).map {
+            Recipe(id = "c$it", uid = "user-2", title = "Recipe $it", isFavourite = true)
+        }
+        val beyondLimit = community.last().id!!
+        val repository = FakeRecipeRepository(community)
+        val lists = FakeRecipeListRepository(
+            listOf(RecipeList(id = "l1", name = "Fest", recipeIds = listOf("c1", beyondLimit, "deleted")))
+        )
+        val viewModel = CollectionViewModel(repository, lists, FakeRecipeVariantRepository())
+
+        viewModel.setCurrentUser("user-1")
+        advanceUntilIdle()
+
+        assertEquals(setOf(beyondLimit, "deleted"), repository.fetchedById.toSet())
+        assertEquals(COMMUNITY_RECIPE_LIMIT + 1, viewModel.uiState.value.recipes.size)
+        assertTrue(viewModel.uiState.value.recipes.any { it.id == beyondLimit })
+    }
+
+    @Test
+    fun `a failed reload keeps the recipes already shown`() = runTest(testDispatcher) {
+        val repository = FakeRecipeRepository(sampleRecipes)
+        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+
+        repository.failing = true
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+
+        assertEquals(sampleRecipes.size, viewModel.uiState.value.recipes.size)
     }
 
     @Test
@@ -879,7 +951,9 @@ private class FakeRecipeVariantRepository(
 private class FakeRecipeRepository(
     var recipes: List<Recipe>
 ) : RecipeRepository {
-    var loadAllCalls = 0
+    var communityCalls = 0
+    val fetchedById = mutableListOf<String>()
+    var failing = false
 
     val savedRecipes = mutableListOf<Recipe>()
     val removedRecipeIds = mutableListOf<String>()
@@ -893,9 +967,13 @@ private class FakeRecipeRepository(
         return recipes.filter { it.uid == uid }
     }
 
-    override suspend fun loadAllRecipes(): List<Recipe> {
-        loadAllCalls++
-        return recipes
+    override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
+        loadUserRecipes(uid).filter { it.isFavourite }.take(limit)
+
+    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> {
+        communityCalls++
+        if (failing) error("offline")
+        return recipes.filter { it.isFavourite }.take(limit)
     }
 
     override fun removeRecipe(recipeId: String) {
@@ -907,6 +985,7 @@ private class FakeRecipeRepository(
     }
 
     override suspend fun getRecipeById(recipeId: String): Recipe? {
+        fetchedById += recipeId
         return recipes.find { it.id == recipeId }
     }
 

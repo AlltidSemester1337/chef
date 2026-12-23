@@ -118,6 +118,17 @@ class HomeScreenViewModelTest {
     }
 
     @Test
+    fun `community recipes are shown even if the user's own fail to load`() = runTest(testDispatcher) {
+        val viewModel = HomeScreenViewModel(FakeRecipeRepository(allRecipes, failUserFavourites = true))
+
+        viewModel.setCurrentUser(userUid)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.communityRecipes.value.isNotEmpty())
+        assertFalse(viewModel.isLoading.value)
+    }
+
+    @Test
     fun `isLoading is false after fetch completes`() = runTest(testDispatcher) {
         val viewModel = makeViewModel()
 
@@ -153,11 +164,15 @@ class HomeScreenViewModelTest {
 
 private class FakeRecipeRepository(
     private val recipes: List<Recipe>,
-    private val recipeOfTheMonth: RecipeOfTheMonth? = null
+    private val recipeOfTheMonth: RecipeOfTheMonth? = null,
+    private val failUserFavourites: Boolean = false
 ) : RecipeRepository {
     override fun saveRecipe(recipe: Recipe) = Unit
     override suspend fun loadUserRecipes(uid: String): List<Recipe> = recipes.filter { it.uid == uid }
-    override suspend fun loadAllRecipes(): List<Recipe> = recipes
+    override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
+        if (failUserFavourites) error("offline") else loadUserRecipes(uid).filter { it.isFavourite }.take(limit)
+    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> =
+        recipes.filter { it.isFavourite }.take(limit)
     override fun removeRecipe(recipeId: String) = Unit
     override fun removeRecipeUid(recipeId: String) = Unit
     override suspend fun getRecipeById(recipeId: String): Recipe? = recipes.find { it.id == recipeId }

@@ -23,6 +23,7 @@ private val logger = LoggerFactory.getLogger(FirebaseAdminService::class.java)
 private const val RECIPES = "recipes"
 private const val RECIPE_OF_THE_MONTH = "recipe_of_the_month"
 private const val VIDEO_HISTORY = "video_generation_history"
+private const val MAX_CANDIDATES = 1000
 private const val STORAGE_VIDEO_PATH = "videos/rotw"
 
 /**
@@ -37,9 +38,24 @@ class FirebaseAdminService(
     private val storageBucket: String
 ) {
 
+    /**
+     * Up to [MAX_CANDIDATES] favourites to choose from, without ingredients: only the fields needed
+     * for the choice are read, so large documents cannot fill the memory. See [loadRecipe].
+     */
     suspend fun loadFavouriteRecipes(): List<RecipeData> {
-        val snapshot = firestore.collection(RECIPES).whereEqualTo("isFavourite", true).get().await()
+        val snapshot = firestore.collection(RECIPES)
+            .whereEqualTo("isFavourite", true)
+            .select("title", "isFavourite")
+            .limit(MAX_CANDIDATES)
+            .get()
+            .await()
         return snapshot.documents.mapNotNull { doc -> recipeDataFrom(doc.id, doc.data) }
+    }
+
+    /** One recipe with its ingredients; null when it is missing or has no title. */
+    suspend fun loadRecipe(recipeId: String): RecipeData? {
+        val doc = firestore.collection(RECIPES).document(recipeId).get().await()
+        return doc.data?.let { recipeDataFrom(doc.id, it) }
     }
 
     suspend fun loadSelectedRecipeIds(): Set<String> =
