@@ -37,8 +37,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -86,6 +88,7 @@ import com.formulae.chef.feature.chat.AskChefVariantViewModel
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.chat.ui.ChefOverlay
 import com.formulae.chef.feature.collection.CollectionViewModel
+import com.formulae.chef.feature.collection.CollectionViewModel.OlderRecipes
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.navigateBackFromRecipe
@@ -162,6 +165,9 @@ internal fun CollectionRoute(
     val signedIn = !userSessionService.anonymousSession && currentUser != null
 
     var recipesSource by rememberSaveable { mutableStateOf(initialRecipeSource) }
+
+    // Kept here so that the place in the list survives opening a recipe and going back.
+    val communityListState = rememberLazyListState()
 
     // When opened with a recipe (e.g. tapped on Home, #56) the tab is derived from the recipe instead.
     LaunchedEffect(signedIn) {
@@ -297,6 +303,9 @@ internal fun CollectionRoute(
                     lists = lists,
                     viewingListId = viewingListId,
                     allRecipes = collectionUiState.recipes,
+                    olderRecipes = collectionUiState.olderRecipes,
+                    communityListState = communityListState,
+                    onLoadMoreCommunityRecipes = collectionViewModel::onLoadMoreCommunityRecipes,
                     onRecipeClick = { recipe: Recipe ->
                         collectionViewModel.onRecipeSelected(recipe)
                     },
@@ -393,7 +402,7 @@ private fun getUserFavouritesRecipeSourceList(
 private fun getBrowseRecipeSourceList(
     collectionUiState: CollectionViewModel.CollectionUiState,
     currentUser: UserInfo?
-) = collectionUiState.recipes
+) = collectionUiState.communityRecipes
     .filter { recipe ->
         recipe.copyId == null
     }
@@ -419,6 +428,9 @@ private fun CollectionHomeRoute(
     lists: List<RecipeList>,
     viewingListId: String?,
     allRecipes: List<Recipe>,
+    olderRecipes: OlderRecipes,
+    communityListState: LazyListState,
+    onLoadMoreCommunityRecipes: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     onRecipeRemoveClick: (Recipe) -> Unit,
     onCreateList: (String) -> Unit,
@@ -491,6 +503,9 @@ private fun CollectionHomeRoute(
                 filteredRecipes = filteredRecipes,
                 lists = lists,
                 allRecipes = allRecipes,
+                olderRecipes = olderRecipes,
+                communityListState = communityListState,
+                onLoadMoreCommunityRecipes = onLoadMoreCommunityRecipes,
                 onRecipeClick = onRecipeClick,
                 onRecipeRemoveClick = onRecipeRemoveClick,
                 onCreateList = onCreateList,
@@ -512,6 +527,9 @@ private fun RecipeListRoute(
     filteredRecipes: List<Recipe>,
     lists: List<RecipeList>,
     allRecipes: List<Recipe>,
+    olderRecipes: OlderRecipes,
+    communityListState: LazyListState,
+    onLoadMoreCommunityRecipes: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     onRecipeRemoveClick: (Recipe) -> Unit,
     onCreateList: (String) -> Unit,
@@ -579,6 +597,9 @@ private fun RecipeListRoute(
         } else {
             CommunityTabContent(
                 recipes = filteredRecipes,
+                footer = communityFooter(olderRecipes, isSearching = searchQuery.isNotEmpty()),
+                listState = communityListState,
+                onLoadMore = onLoadMoreCommunityRecipes,
                 onRecipeClick = onRecipeClick,
                 modifier = Modifier.weight(1f)
             )
@@ -652,24 +673,78 @@ private fun SavedTabContent(
     }
 }
 
+/** What the end of the community list shows. */
+internal enum class CommunityFooter { NONE, LOADING, LOAD_WHEN_SEEN, SEARCH_OLDER_BUTTON, RETRY_BUTTON }
+
+/**
+ * Older recipes load by themselves when the end of the list is seen, but not during a search: a
+ * search with few matches always shows the end, so it would read every recipe there is.
+ */
+internal fun communityFooter(olderRecipes: OlderRecipes, isSearching: Boolean): CommunityFooter =
+    when (olderRecipes) {
+        OlderRecipes.NONE -> CommunityFooter.NONE
+        OlderRecipes.LOADING -> CommunityFooter.LOADING
+        OlderRecipes.FAILED -> CommunityFooter.RETRY_BUTTON
+        OlderRecipes.AVAILABLE ->
+            if (isSearching) CommunityFooter.SEARCH_OLDER_BUTTON else CommunityFooter.LOAD_WHEN_SEEN
+    }
+
 @Composable
-private fun CommunityTabContent(
+internal fun CommunityTabContent(
     recipes: List<Recipe>,
+    footer: CommunityFooter,
+    listState: LazyListState,
+    onLoadMore: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(modifier = modifier.fillMaxSize()) {
+    // "No recipes found" is only true once the loading is done, or for a search in what is loaded.
+    val isEmptyForNow = recipes.isEmpty() &&
+        footer != CommunityFooter.NONE &&
+        footer != CommunityFooter.SEARCH_OLDER_BUTTON
+
+    LazyColumn(modifier = modifier.fillMaxSize(), state = listState) {
         item {
-            SectionHeader(title = "All recipes (${recipes.size})")
+            val more = if (footer == CommunityFooter.NONE) "" else "+"
+            SectionHeader(title = "All recipes (${recipes.size}$more)")
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        recipeCardRows(
-            recipes = recipes,
-            onRecipeClick = onRecipeClick,
-            onBookmarkClick = null,
-            onAddToListClick = null
-        )
+        if (!isEmptyForNow) {
+            recipeCardRows(
+                recipes = recipes,
+                onRecipeClick = onRecipeClick,
+                onBookmarkClick = null,
+                onAddToListClick = null
+            )
+        }
+
+        if (footer != CommunityFooter.NONE) {
+            item(key = "footer") { CommunityFooterContent(footer, onLoadMore) }
+        }
+    }
+}
+
+@Composable
+private fun CommunityFooterContent(footer: CommunityFooter, onLoadMore: () -> Unit) {
+    // Composed only when the end of the list is (nearly) on screen. The footer passes through LOADING
+    // for each page, so this runs again if the new page did not fill the screen.
+    LaunchedEffect(footer) {
+        if (footer == CommunityFooter.LOAD_WHEN_SEEN) onLoadMore()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when (footer) {
+            CommunityFooter.SEARCH_OLDER_BUTTON ->
+                TextButton(onClick = onLoadMore) { Text("Search older recipes") }
+            CommunityFooter.RETRY_BUTTON ->
+                TextButton(onClick = onLoadMore) { Text("Could not load recipes. Try again") }
+            else -> CircularProgressIndicator()
+        }
     }
 }
 
@@ -921,6 +996,9 @@ fun PreviewRecipeListRoute() {
         filteredRecipes = listOf(Recipe(title = "West African Peanut stew"), Recipe(title = "Pasta Carbonara")),
         lists = listOf(RecipeList(id = "1", name = "Work week", recipeIds = listOf("a", "b"))),
         allRecipes = emptyList(),
+        olderRecipes = OlderRecipes.NONE,
+        communityListState = rememberLazyListState(),
+        onLoadMoreCommunityRecipes = {},
         onRecipeClick = {},
         onRecipeRemoveClick = {},
         onCreateList = {},

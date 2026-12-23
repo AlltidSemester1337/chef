@@ -1,10 +1,13 @@
 package com.formulae.chef.feature.collection
 
+import com.formulae.chef.feature.collection.CollectionViewModel.Companion.COMMUNITY_PAGE_SIZE
+import com.formulae.chef.feature.collection.CollectionViewModel.OlderRecipes
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
-import com.formulae.chef.services.persistence.COMMUNITY_RECIPE_LIMIT
+import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.RecipeListRepository
+import com.formulae.chef.services.persistence.RecipePage
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +133,7 @@ class CollectionViewModelTest {
 
     @Test
     fun `listed recipes outside the loaded ones are fetched by id`() = runTest(testDispatcher) {
-        val community = (1..COMMUNITY_RECIPE_LIMIT + 1).map {
+        val community = (1..COMMUNITY_PAGE_SIZE + 1).map {
             Recipe(id = "c$it", uid = "user-2", title = "Recipe $it", isFavourite = true)
         }
         val beyondLimit = community.last().id!!
@@ -144,7 +147,7 @@ class CollectionViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf(beyondLimit, "deleted"), repository.fetchedById.toSet())
-        assertEquals(COMMUNITY_RECIPE_LIMIT + 1, viewModel.uiState.value.recipes.size)
+        assertEquals(COMMUNITY_PAGE_SIZE + 1, viewModel.uiState.value.recipes.size)
         assertTrue(viewModel.uiState.value.recipes.any { it.id == beyondLimit })
     }
 
@@ -160,6 +163,119 @@ class CollectionViewModelTest {
         advanceUntilIdle()
 
         assertEquals(sampleRecipes.size, viewModel.uiState.value.recipes.size)
+    }
+
+    private fun shared(range: IntRange) =
+        range.map { Recipe(id = "c$it", uid = "user-2", title = "Recipe $it", isFavourite = true) }
+
+    private fun viewModelFor(repository: FakeRecipeRepository) =
+        CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+
+    @Test
+    fun `community recipes load page by page until there are no more`() = runTest(testDispatcher) {
+        val all = shared(1..COMMUNITY_PAGE_SIZE * 2 + 5)
+        val viewModel = viewModelFor(FakeRecipeRepository(all))
+        advanceUntilIdle()
+        assertEquals(COMMUNITY_PAGE_SIZE, viewModel.uiState.value.communityRecipes.size)
+        assertEquals(OlderRecipes.AVAILABLE, viewModel.uiState.value.olderRecipes)
+
+        viewModel.onLoadMoreCommunityRecipes()
+        assertEquals(OlderRecipes.LOADING, viewModel.uiState.value.olderRecipes)
+        advanceUntilIdle()
+        assertEquals(COMMUNITY_PAGE_SIZE * 2, viewModel.uiState.value.communityRecipes.size)
+
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(all, viewModel.uiState.value.communityRecipes)
+        assertEquals(OlderRecipes.NONE, viewModel.uiState.value.olderRecipes)
+    }
+
+    @Test
+    fun `asking for more while loading or when there is no more reads nothing`() = runTest(testDispatcher) {
+        val repository = FakeRecipeRepository(shared(1..COMMUNITY_PAGE_SIZE + 5))
+        val viewModel = viewModelFor(repository)
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(1, repository.communityCalls)
+
+        repeat(3) { viewModel.onLoadMoreCommunityRecipes() }
+        advanceUntilIdle()
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(2, repository.communityCalls)
+    }
+
+    @Test
+    fun `a failed page can be tried again`() = runTest(testDispatcher) {
+        val repository = FakeRecipeRepository(shared(1..COMMUNITY_PAGE_SIZE + 5))
+        val viewModel = viewModelFor(repository)
+        advanceUntilIdle()
+
+        repository.failing = true
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(OlderRecipes.FAILED, viewModel.uiState.value.olderRecipes)
+        assertEquals(COMMUNITY_PAGE_SIZE, viewModel.uiState.value.communityRecipes.size)
+
+        repository.failing = false
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(COMMUNITY_PAGE_SIZE + 5, viewModel.uiState.value.communityRecipes.size)
+    }
+
+    @Test
+    fun `a failed first page can be tried again`() = runTest(testDispatcher) {
+        val repository = FakeRecipeRepository(shared(1..3)).apply { failing = true }
+        val viewModel = viewModelFor(repository)
+        advanceUntilIdle()
+        assertEquals(OlderRecipes.FAILED, viewModel.uiState.value.olderRecipes)
+
+        repository.failing = false
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(3, viewModel.uiState.value.communityRecipes.size)
+        assertEquals(OlderRecipes.NONE, viewModel.uiState.value.olderRecipes)
+    }
+
+    @Test
+    fun `a reload keeps the older pages when they still follow the newest`() = runTest(testDispatcher) {
+        val all = shared(1..COMMUNITY_PAGE_SIZE * 2 + 5)
+        val repository = FakeRecipeRepository(all)
+        val viewModel = viewModelFor(repository)
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+
+        val new = Recipe(id = "new", uid = "user-2", title = "New", isFavourite = true)
+        repository.recipes = listOf(new) + all
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+
+        val shown = viewModel.uiState.value.communityRecipes
+        assertEquals(listOf(new) + all.take(COMMUNITY_PAGE_SIZE * 2), shown)
+        assertEquals(OlderRecipes.AVAILABLE, viewModel.uiState.value.olderRecipes)
+    }
+
+    @Test
+    fun `a reload starts over when the older pages no longer follow the newest`() = runTest(testDispatcher) {
+        val all = shared(1..COMMUNITY_PAGE_SIZE * 2)
+        val repository = FakeRecipeRepository(all)
+        val viewModel = viewModelFor(repository)
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+
+        val new = shared(1001..1000 + COMMUNITY_PAGE_SIZE)
+        repository.recipes = new + all
+        viewModel.onCollectionShown()
+        advanceUntilIdle()
+        assertEquals(new, viewModel.uiState.value.communityRecipes)
+
+        viewModel.onLoadMoreCommunityRecipes()
+        advanceUntilIdle()
+        assertEquals(new + all.take(COMMUNITY_PAGE_SIZE), viewModel.uiState.value.communityRecipes)
     }
 
     @Test
@@ -970,11 +1086,16 @@ private class FakeRecipeRepository(
     override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
         loadUserRecipes(uid).filter { it.isFavourite }.take(limit)
 
-    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> {
+    override suspend fun loadCommunityRecipes(limit: Int, after: PageCursor?): RecipePage {
         communityCalls++
         if (failing) error("offline")
-        return recipes.filter { it.isFavourite }.take(limit)
+        val shared = recipes.filter { it.isFavourite }
+        val start = (after as IndexCursor?)?.index ?: 0
+        val end = start + limit
+        return RecipePage(shared.drop(start).take(limit), if (shared.size < end) null else IndexCursor(end))
     }
+
+    private class IndexCursor(val index: Int) : PageCursor
 
     override fun removeRecipe(recipeId: String) {
         removedRecipeIds.add(recipeId)

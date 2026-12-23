@@ -72,7 +72,7 @@ Recipe {
 Queries:
 - My recipes: `where uid == <uid>`
 - My newest favourites (home): `where uid == <uid>`, `where isFavourite == true`, `orderBy updatedAt desc`, `limit 20`
-- Community (home + collection): `where isFavourite == true`, `orderBy updatedAt desc`, `limit 100` (`COMMUNITY_RECIPE_LIMIT`). Own recipes and copies are filtered out client-side, so fewer may be shown. Never read the whole collection.
+- Community (home + collection): `where isFavourite == true`, `orderBy updatedAt desc`, `limit 100` on home; collection reads pages of 50, continued with `startAfter(<last document>)` when the end of the list is seen. Own recipes and copies are filtered out client-side, so fewer may be shown. A search filters what is loaded and reads older pages only when the user asks for it. Never read the whole collection at once.
 - Recipes in a user's lists that are in neither result: `doc(recipeId)`, one by one.
 - By tag: `where tags array-contains <tag>` (max one `array-contains` per query).
 - Single recipe: `doc(recipeId)`.
@@ -212,13 +212,13 @@ The rules are the API for recipe writes, so they validate the document shape:
 
 ## Indexes
 
-`firestore.indexes.json` holds the two composite indexes on `recipes`: (`isFavourite`, `updatedAt desc`) and (`uid`, `isFavourite`, `updatedAt desc`). **Deploy them, and wait until they are built, before releasing an app version whose queries need them**: without its index a query fails. The emulator does not check this. Every other query uses the automatic single-field indexes. No index exemptions are configured.
+`firestore.indexes.json` holds the two composite indexes on `recipes`: (`isFavourite`, `updatedAt desc`) and (`uid`, `isFavourite`, `updatedAt desc`). **Deploy them, and wait until they are built, before releasing an app version whose queries need them**: without its index a query fails. The emulator does not check this. Every other query uses the automatic single-field indexes. The file also lists the TTL policies on `expireAt` in the backend's own collections (`mcp_*`, `usage_daily`). They must stay there: a deploy offers to delete policies that the file lacks, and does so without asking with `--force`.
 
 More can be added later without downtime or data migration (Firestore backfills the index in the background). Add a composite index only when a query filters on one field and sorts on another server-side; add exemptions for large unqueried fields (`instructions`, `chat_history.parts`) only if index storage/write cost ever becomes noticeable.
 
 ## Future optimisation: realtime listeners
 
-Today every screen does one-shot reads (`get()`), and the collection screen reloads the user's own recipes and up to 100 community recipes each time it is re-entered (`CollectionViewModel.onCollectionShown`). That is at most 100 billed reads per visit plus the user's own recipes (free tier: 50k reads/day; beyond that ~0.6 SEK per 100k reads).
+Today every screen does one-shot reads (`get()`), and the collection screen reloads the user's own recipes and the 50 newest community recipes each time it is re-entered (`CollectionViewModel.onCollectionShown`). That is at most 50 billed reads per visit plus the user's own recipes, and 50 more for each further page (free tier: 50k reads/day; beyond that ~0.6 SEK per 100k reads).
 
 When to switch: if the recipe count or traffic grows enough that the reloads show up in the bill or the reads feel slow.
 

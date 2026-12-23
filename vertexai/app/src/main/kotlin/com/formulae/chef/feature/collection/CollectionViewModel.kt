@@ -8,6 +8,7 @@ import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
 import com.formulae.chef.feature.model.isOwnedBy
 import com.formulae.chef.feature.model.parsedServingsCount
+import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class CollectionViewModel(
     private val repository: RecipeRepository,
@@ -106,6 +109,13 @@ class CollectionViewModel(
     private var listedRecipes: List<Recipe> = emptyList()
     private var communityJob: Job? = null
 
+    // Where the next community page starts. Also null before the first page is loaded.
+    private var nextCommunityPage: PageCursor? = null
+    private var olderRecipes = OlderRecipes.LOADING
+
+    // A reload and a "load more" must not change the community recipes at the same time.
+    private val communityMutex = Mutex()
+
     private val recipes: List<Recipe>
         get() = (ownRecipes + communityRecipes + listedRecipes)
             .distinctBy { it.id }
@@ -120,12 +130,49 @@ class CollectionViewModel(
     }
 
     private fun publishRecipes() {
-        _uiState.value = CollectionUiState(recipes = recipes)
+        _uiState.value = CollectionUiState(recipes, communityRecipes, olderRecipes)
     }
 
-    private suspend fun fetchCommunityRecipes() {
-        communityRecipes = loadOrNull("community recipes") { repository.loadCommunityRecipes() } ?: return
+    private fun setOlderRecipes(value: OlderRecipes) {
+        olderRecipes = value
         publishRecipes()
+    }
+
+    /** Loads the newest page. Older pages already loaded are kept if they follow directly after it. */
+    private suspend fun fetchCommunityRecipes() = communityMutex.withLock {
+        val page = loadOrNull("community recipes") { repository.loadCommunityRecipes(COMMUNITY_PAGE_SIZE) }
+        if (page == null) {
+            // What is shown stays, and so does the way to load more of it.
+            if (communityRecipes.isEmpty()) setOlderRecipes(OlderRecipes.FAILED)
+            return@withLock
+        }
+        val lastId = page.recipes.lastOrNull()?.id
+        val older = communityRecipes
+            .dropWhile { it.id != lastId }
+            .drop(1)
+        if (older.isEmpty()) nextCommunityPage = page.next
+        communityRecipes = (page.recipes + older).distinctBy { it.id }
+        setOlderRecipes(if (nextCommunityPage == null) OlderRecipes.NONE else OlderRecipes.AVAILABLE)
+    }
+
+    /** Loads the next page of community recipes, or tries again after a failed load. */
+    fun onLoadMoreCommunityRecipes() {
+        if (olderRecipes != OlderRecipes.AVAILABLE && olderRecipes != OlderRecipes.FAILED) return
+        setOlderRecipes(OlderRecipes.LOADING)
+        viewModelScope.launch {
+            communityMutex.withLock {
+                val page = loadOrNull("more community recipes") {
+                    repository.loadCommunityRecipes(COMMUNITY_PAGE_SIZE, nextCommunityPage)
+                }
+                if (page == null) {
+                    setOlderRecipes(OlderRecipes.FAILED)
+                    return@withLock
+                }
+                nextCommunityPage = page.next
+                communityRecipes = (communityRecipes + page.recipes).distinctBy { it.id }
+                setOlderRecipes(if (page.next == null) OlderRecipes.NONE else OlderRecipes.AVAILABLE)
+            }
+        }
     }
 
     private suspend fun fetchOwnRecipes(uid: String) {
@@ -427,11 +474,18 @@ class CollectionViewModel(
     }
 
     data class CollectionUiState(
-        val recipes: List<Recipe> = emptyList()
+        val recipes: List<Recipe> = emptyList(),
+        // The pages loaded so far, newest first, without recipes loaded for other reasons.
+        val communityRecipes: List<Recipe> = emptyList(),
+        val olderRecipes: OlderRecipes = OlderRecipes.LOADING
     )
+
+    /** Whether there are community recipes older than the ones loaded. */
+    enum class OlderRecipes { NONE, AVAILABLE, LOADING, FAILED }
 
     companion object {
         const val MAX_SERVINGS = 30
+        const val COMMUNITY_PAGE_SIZE = 50
     }
 }
 
