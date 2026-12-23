@@ -170,8 +170,13 @@ service cloud.firestore {
     }
 
     match /recipes/{recipeId} {
-      // Deliberately any signed-in user: the community-browse tab reads other users' favourites.
-      allow read: if signedIn();
+      // Deliberately any signed-in user: recipes are opened by ID from lists, links and Home.
+      allow get: if signedIn();
+      // A query must ask for exactly this: the user's own recipes, or a page of shared ones. App
+      // versions up to 4.4.0 read the whole collection and are denied.
+      allow list: if signedIn()
+        && (resource.data.uid == request.auth.uid
+          || (resource.data.isFavourite == true && request.query.limit <= 100));
       allow create: if signedIn() && validRecipeCreate(request.resource.data, recipeId);
       allow update: if isUser(resource.data.get('uid', null))
         && (isOrphaning() || validRecipeUpdate(resource.data, request.resource.data, recipeId));

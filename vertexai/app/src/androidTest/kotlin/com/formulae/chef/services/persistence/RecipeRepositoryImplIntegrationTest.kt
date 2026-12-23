@@ -128,12 +128,13 @@ class RecipeRepositoryImplIntegrationTest {
         repository.saveRecipe(Recipe(id = "a1-$alice", uid = alice, title = "Alice 1", isFavourite = true))
         repository.saveRecipe(Recipe(id = "a2-$alice", uid = alice, title = "Alice 2", isFavourite = true))
         awaitRecipe("a2-$alice")
+        assertEquals(listOf("Alice 1", "Alice 2"), repository.loadUserRecipes(alice).map { it.title }.sorted())
 
         val bob = signInAsNewUser()
         repository.saveRecipe(Recipe(id = "b1-$bob", uid = bob, title = "Bob 1", isFavourite = true))
         awaitRecipe("b1-$bob")
 
-        assertEquals(listOf("Alice 1", "Alice 2"), repository.loadUserRecipes(alice).map { it.title }.sorted())
+        assertEquals(listOf("Bob 1"), repository.loadUserRecipes(bob).map { it.title })
         val allIds = repository.loadCommunityRecipes(limit = 100).recipes.map { it.id }
         assertTrue(allIds.containsAll(listOf("a1-$alice", "a2-$alice", "b1-$bob")))
     }

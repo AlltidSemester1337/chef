@@ -194,7 +194,7 @@ RecipeList {
 
 | Path | Read | Write |
 |---|---|---|
-| `recipes/{id}` | any signed-in user | create: `uid` must be the caller, document validated (see below); update: only current owner, `uid`/`videoUrl` unchanged, validated; owner may orphan by deleting only `uid`; delete: owner or admin (`admin` custom claim) |
+| `recipes/{id}` | get: any signed-in user; list: the user's own (`uid ==`), or shared ones (`isFavourite == true`) with `limit` ≤ 100 | create: `uid` must be the caller, document validated (see below); update: only current owner, `uid`/`videoUrl` unchanged, validated; owner may orphan by deleting only `uid`; delete: owner or admin (`admin` custom claim) |
 | `recipes/{id}/variants/{v}` | any signed-in user | create: parent recipe's owner (`get()` on parent), validated; update: owner, `isPinned` only; delete: owner or admin |
 | `recipe_of_the_month`, `video_generation_history` | public | nobody (Admin SDK bypasses rules) |
 | `users/{uid}` and subcollections | owner only | owner only; `betaInteractionCount` must stay unchanged (server-owned); user doc may not be deleted |
