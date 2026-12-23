@@ -72,7 +72,7 @@ class HomeScreenViewModel(
 
     private suspend fun fetchCommunityRecipes(uid: String?) {
         try {
-            _communityRecipes.value = repository.loadCommunityRecipes()
+            _communityRecipes.value = repository.loadCommunityRecipes(COMMUNITY_RECIPE_POOL).recipes
                 .filter { it.copyId == null && it.uid != uid }
                 .shuffled()
                 .take(COMMUNITY_RECIPE_COUNT)
@@ -87,8 +87,9 @@ class HomeScreenViewModel(
         const val USER_RECIPE_COUNT = 2
         const val COMMUNITY_RECIPE_COUNT = 6
 
-        // The shown recipes are picked at random among this many of the user's newest favourites.
+        // The shown recipes are picked at random among this many of the newest.
         const val USER_RECIPE_POOL = 20
+        const val COMMUNITY_RECIPE_POOL = 100
         private const val TAG = "HomeScreenViewModel"
     }
 }

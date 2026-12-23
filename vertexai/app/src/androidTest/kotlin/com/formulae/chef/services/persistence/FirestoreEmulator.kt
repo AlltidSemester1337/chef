@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.firestore.Source
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,13 @@ object FirestoreEmulator {
     suspend fun signInAsNewUser(): String {
         firestore // make sure Firestore is wired to the emulator before the first auth change
         auth.signOut()
-        return auth.signInAnonymously().await().user!!.uid
+        val uid = auth.signInAnonymously().await().user!!.uid
+        // Firestore learns about the new user a moment after the sign-in returns, and a write sent
+        // before that is rejected for good. A user can read only their own document, so wait for that.
+        awaitCondition({
+            runCatching { firestore.collection("users").document(uid).get(Source.SERVER).await() }
+        }) { it.isSuccess }.getOrThrow()
+        return uid
     }
 
     /**
@@ -72,6 +79,20 @@ object FirestoreEmulator {
                 connection.disconnect()
             }
         }
+
+    /** Deletes every document in the emulator, for tests of queries that are not limited to one user. */
+    suspend fun clearDocuments() = withContext(Dispatchers.IO) {
+        val projectId = FirebaseApp.getInstance().options.projectId
+        val url = URL("http://$HOST:8080/emulator/v1/projects/$projectId/databases/(default)/documents")
+        val connection = url.openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "DELETE"
+            val status = connection.responseCode
+            check(status == 200) { "Clearing the emulator failed: HTTP $status" }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     /** Polls [block] until [condition] holds, to wait for fire-and-forget repository writes. */
     suspend fun <T> awaitCondition(block: suspend () -> T, condition: (T) -> Boolean): T {

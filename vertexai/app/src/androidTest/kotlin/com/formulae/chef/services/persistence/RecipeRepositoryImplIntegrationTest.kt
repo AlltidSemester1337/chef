@@ -34,6 +34,10 @@ class RecipeRepositoryImplIntegrationTest {
 
     private suspend fun awaitRecipe(id: String) = awaitCondition({ repository.getRecipeById(id) }) { it != null }
 
+    // The community query reads the newest recipes of all users, so earlier runs would push these out.
+    @Before
+    fun clearDocuments() = runBlocking { FirestoreEmulator.clearDocuments() }
+
     @Test
     fun saveRecipe_assignsIdAndPersistsAllFields() = runBlocking {
         val uid = signInAsNewUser()
@@ -83,7 +87,7 @@ class RecipeRepositoryImplIntegrationTest {
         )
 
         assertEquals(listOf("good-$uid"), repository.loadUserRecipes(uid).map { it.id })
-        assertTrue(repository.loadCommunityRecipes().any { it.id == "good-$uid" })
+        assertTrue(repository.loadCommunityRecipes(limit = 100).recipes.any { it.id == "good-$uid" })
         assertNull(repository.getRecipeById("bad-$uid"))
     }
 
@@ -130,7 +134,7 @@ class RecipeRepositoryImplIntegrationTest {
         awaitRecipe("b1-$bob")
 
         assertEquals(listOf("Alice 1", "Alice 2"), repository.loadUserRecipes(alice).map { it.title }.sorted())
-        val allIds = repository.loadCommunityRecipes().map { it.id }
+        val allIds = repository.loadCommunityRecipes(limit = 100).recipes.map { it.id }
         assertTrue(allIds.containsAll(listOf("a1-$alice", "a2-$alice", "b1-$bob")))
     }
 
@@ -146,7 +150,7 @@ class RecipeRepositoryImplIntegrationTest {
         assertEquals("", orphan.uid)
         assertTrue(repository.loadUserRecipes(uid).none { it.id == "orphan-$uid" })
         // Regression: an explicit `uid: null` would make toObject() throw for the whole query.
-        assertTrue(repository.loadCommunityRecipes().any { it.id == "orphan-$uid" })
+        assertTrue(repository.loadCommunityRecipes(limit = 100).recipes.any { it.id == "orphan-$uid" })
     }
 
     @Test
@@ -162,8 +166,33 @@ class RecipeRepositoryImplIntegrationTest {
         assertEquals(listOf("private", "late", "early"), mine.map { it.title })
         assertEquals(listOf("late", "early"), repository.loadUserFavourites(uid, limit = 5).map { it.title })
         assertEquals(listOf("late"), repository.loadUserFavourites(uid, limit = 1).map { it.title })
-        val community = repository.loadCommunityRecipes().filter { it.uid == uid }
+        val community = repository.loadCommunityRecipes(limit = 100).recipes.filter { it.uid == uid }
         assertEquals(listOf("late", "early"), community.map { it.title })
-        assertEquals(1, repository.loadCommunityRecipes(limit = 1).size)
+        assertEquals(1, repository.loadCommunityRecipes(limit = 1).recipes.size)
+    }
+
+    @Test
+    fun loadCommunityRecipes_pagesWithoutGapsOrRepeats_evenForEqualTimes() = runBlocking {
+        val uid = signInAsNewUser()
+        // Three share one time, and the pages of two split them.
+        val times = listOf("05", "04", "04", "04", "03").map { "2026-10-${it}T00:00:00Z" }
+        times.forEachIndexed { i, time ->
+            repository.saveRecipe(
+                Recipe(id = "p$i-$uid", uid = uid, title = "Page $i", updatedAt = time, isFavourite = true)
+            )
+        }
+        awaitCondition({ repository.loadUserRecipes(uid) }) { it.size == times.size }
+
+        val seen = mutableListOf<String?>()
+        var after: PageCursor? = null
+        do {
+            val page = repository.loadCommunityRecipes(limit = 2, after = after)
+            seen += page.recipes.map { it.id }
+            after = page.next
+        } while (after != null)
+
+        assertEquals("no recipe twice", seen.size, seen.toSet().size)
+        val expected = times.indices.map { "p$it-$uid" }
+        assertEquals(expected.toSet(), seen.filter { it in expected }.toSet())
     }
 }

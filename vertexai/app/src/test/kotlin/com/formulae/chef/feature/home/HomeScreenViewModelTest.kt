@@ -2,6 +2,8 @@ package com.formulae.chef.feature.home
 
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeOfTheMonth
+import com.formulae.chef.services.persistence.PageCursor
+import com.formulae.chef.services.persistence.RecipePage
 import com.formulae.chef.services.persistence.RecipeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -171,8 +173,8 @@ private class FakeRecipeRepository(
     override suspend fun loadUserRecipes(uid: String): List<Recipe> = recipes.filter { it.uid == uid }
     override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
         if (failUserFavourites) error("offline") else loadUserRecipes(uid).filter { it.isFavourite }.take(limit)
-    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> =
-        recipes.filter { it.isFavourite }.take(limit)
+    override suspend fun loadCommunityRecipes(limit: Int, after: PageCursor?): RecipePage =
+        RecipePage(recipes.filter { it.isFavourite }.take(limit), next = null)
     override fun removeRecipe(recipeId: String) = Unit
     override fun removeRecipeUid(recipeId: String) = Unit
     override suspend fun getRecipeById(recipeId: String): Recipe? = recipes.find { it.id == recipeId }

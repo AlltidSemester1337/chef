@@ -35,26 +35,35 @@ class RecipeRepositoryImpl(
 
     // Sorted client-side: every recipe is read anyway, so an index would not save anything.
     override suspend fun loadUserRecipes(uid: String): List<Recipe> =
-        load(recipes.whereEqualTo("uid", uid)).sortedByDescending { it.updatedAtTimestamp }
+        toRecipes(documents(recipes.whereEqualTo("uid", uid))).sortedByDescending { it.updatedAtTimestamp }
 
     // This query and the next need the composite indexes in firestore.indexes.json.
     override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
-        load(recipes.whereEqualTo("uid", uid).newestFavourites(limit))
+        toRecipes(documents(recipes.whereEqualTo("uid", uid).newestFavourites(limit)))
 
-    override suspend fun loadCommunityRecipes(limit: Int): List<Recipe> = load(recipes.newestFavourites(limit))
+    override suspend fun loadCommunityRecipes(limit: Int, after: PageCursor?): RecipePage {
+        val query = recipes.newestFavourites(limit)
+        val documents = documents(if (after == null) query else query.startAfter((after as DocumentCursor).last))
+        // Counted before malformed documents are skipped, so that one of them does not end the paging.
+        val next = if (documents.size < limit) null else DocumentCursor(documents.last())
+        return RecipePage(toRecipes(documents), next)
+    }
+
+    // A document and not its updatedAt: several recipes may have the same time.
+    private class DocumentCursor(val last: DocumentSnapshot) : PageCursor
 
     private fun Query.newestFavourites(limit: Int): Query =
         whereEqualTo("isFavourite", true)
             .orderBy("updatedAt", Query.Direction.DESCENDING)
             .limit(limit.toLong())
 
+    private suspend fun documents(query: Query): List<DocumentSnapshot> = query.get().await().documents
+
     // Mapping many documents takes time, so it is kept off the main thread.
-    private suspend fun load(query: Query): List<Recipe> {
-        val documents = query.get().await().documents
-        return withContext(Dispatchers.Default) {
+    private suspend fun toRecipes(documents: List<DocumentSnapshot>): List<Recipe> =
+        withContext(Dispatchers.Default) {
             documents.toObjectsSkippingInvalid(Recipe::class.java, ::finishRecipe)
         }
-    }
 
     override fun removeRecipe(recipeId: String) {
         recipes.document(recipeId).delete()
