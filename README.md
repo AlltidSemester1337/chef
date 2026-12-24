@@ -100,13 +100,13 @@ flowchart LR
         ST[("Cloud Storage")]
     end
     LLM["AI models<br/>text · images · TTS"]
-    Phoenix["Phoenix Arize<br/>tracing & evals<br/>(being restored)"]
+    Langfuse["Langfuse<br/>AI tracing"]
 
     App -- "Firebase Auth + App Check" --> FS
     App -- "ID token + App Check token" --> Backend
     MCP --> Backend
     Backend --> LLM
-    Backend --> Phoenix
+    Backend --> Langfuse
     Backend --> FS
     Backend --> ST
     Job -- "Veo video" --> ST
@@ -134,7 +134,7 @@ flowchart LR
 ### Architecture and migrations
 - **Realtime Database → Cloud Firestore** with no data loss: a backup first, a tested migration script (`firestore-tools/`), push-ID timestamps decoded into real `Timestamp` fields, then a cutover and retirement of the old database.
 - **Deliberate infrastructure choices.** Firestore in `europe-north2` (Stockholm), chosen for latency and data residency for mostly Swedish users. Sized to stay within the free tier, with a documented path to realtime listeners if reads grow.
-- **Model evaluation built in.** The backend traces AI calls with OpenTelemetry into Phoenix Arize, so prompt or model changes can be compared on real traffic. (Tracing is being restored after the hosted Phoenix service was shut down.)
+- **AI calls are observable.** The backend traces AI calls with OpenTelemetry to Langfuse, so latency, token use and errors can be compared between prompts and models. Users' messages and IDs are left out of the traces.
 - **Provider-agnostic AI.** The app started on Gemini via Firebase AI Logic. Now it only talks to the backend proxy, which can route each purpose to any provider without an app release.
 
 ### AI-assisted development
@@ -154,7 +154,7 @@ Chef is built with [Claude Code](https://claude.com/claude-code) as a pair progr
 |---|---|
 | App | Kotlin, Jetpack Compose, Navigation Compose, Coroutines/Flow, MVVM |
 | Data | Cloud Firestore, Firebase Auth, Firebase App Check (Play Integrity), Cloud Storage |
-| Backend | FastAPI on Cloud Run, MCP server, OpenTelemetry tracing (Phoenix Arize) |
+| Backend | FastAPI on Cloud Run, MCP server, OpenTelemetry tracing (Langfuse) |
 | AI | LLM text completions, image generation, text-to-speech, Veo video (`rotw-job`) |
 | Quality | JUnit unit tests, Firestore/Storage rule tests in the emulators, ktlint, GitHub Actions |
 

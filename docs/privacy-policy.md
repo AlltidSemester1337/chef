@@ -1,6 +1,6 @@
 # Chef — Privacy Policy
 
-**Effective date:** 2026-10-08
+**Effective date:** 2026-12-24
 
 Chef ("the app", "we", "us") is a cooking-assistant Android app. It is operated and maintained by Karl Enberg, a private individual in Sweden, who is the data controller. This policy explains what data Chef collects, why, who processes it, and how you can have it deleted.
 
@@ -17,7 +17,7 @@ Contact: **humlekottekonsult@gmail.com**
 | **Liked messages** | When you like a reply | To remember replies you liked |
 | **Usage counter** of AI interactions | Each AI request | To enforce the beta usage limit |
 | **App usage and device data** (app interactions, app-instance ID, device model, OS version) | Automatically, via Firebase Analytics | To understand how the app is used and improve it |
-| **Diagnostic traces** of AI requests (the prompt, the model's reply, timing) | Each AI request | To monitor and evaluate the quality of AI answers |
+| **Diagnostic traces** of AI requests (type of request, AI model, message count and length, token counts, timing, type of error). They do not contain your messages, Chef's replies or your user ID | Each AI request | To monitor the speed, cost and reliability of the AI features |
 
 **Voice input:** when you use the microphone, your speech is turned into text by your device's built-in Android speech recognition service (for example Google's). Chef receives only the resulting text and never stores audio recordings. The speech service your device provides may process audio under its own privacy policy.
 
@@ -31,13 +31,13 @@ We use these service providers to run the app. They process data on our behalf, 
 - **Google Cloud Vertex AI / Imagen**: generating recipe images from recipe descriptions.
 - **Google Cloud Text-to-Speech**: reading Chef's replies aloud. The reply text is sent for synthesis.
 - **Berget.ai**: the large language model that powers chat, recipe extraction and preference detection. Your chat messages are sent to Berget.ai to generate replies. [Berget.ai privacy](https://berget.ai)
-- **Arize Phoenix**: storing diagnostic traces of AI requests (prompts and replies) for quality evaluation.
+- **Langfuse**: storing diagnostic traces of AI requests in the EU (Ireland). The traces contain technical measurements only, not your messages, Chef's replies or your user ID. The exception is the developer's own test account, where the text is included. [Langfuse privacy](https://langfuse.com/privacy)
 
 We do **not** sell your personal data or share it for advertising.
 
 ## 3. Storage, security and retention
 
-All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. Diagnostic traces are kept for up to 300 days. Analytics data is kept according to Firebase Analytics' default retention settings.
+All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Analytics data is kept according to Firebase Analytics' default retention settings.
 
 ## 4. Deleting your data
 

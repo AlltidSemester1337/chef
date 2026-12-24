@@ -10,7 +10,7 @@ No files in this directory are allowed to edit unless explicitly instructed in p
 
 ## Project Overview
 
-Chef is a personal cooking assistant Android app (Kotlin/Jetpack Compose) that generates recipes with AI models, manages recipe collections, and provides user authentication through Firebase. All AI calls (text completions, recipe images, cooking resources) and text-to-speech go through chef-backend, which also traces the AI calls (Phoenix Arize) for model evaluation. The app never calls an AI model directly.
+Chef is a personal cooking assistant Android app (Kotlin/Jetpack Compose) that generates recipes with AI models, manages recipe collections, and provides user authentication through Firebase. All AI calls (text completions, recipe images, cooking resources) and text-to-speech go through chef-backend, which also traces the AI calls (Langfuse, without user text or IDs). The app never calls an AI model directly.
 
 ## Build & Test Commands
 
