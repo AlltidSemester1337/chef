@@ -24,6 +24,7 @@ Send an email to **humlekottekonsult@gmail.com** from the address you use with C
 ## What is kept
 
 - **Recipes you saved to the shared recipe collection** stay available to other Chef users. After deletion they are no longer linked to an account you can access. If you want them removed too, say so in your deletion email.
-- Analytics data and diagnostic traces are kept for a limited time (traces up to 300 days) and then deleted automatically.
+- Analytics data is kept for a limited time and then deleted automatically.
+- Diagnostic traces of AI requests are kept. They contain technical measurements only, not your messages, Chef's replies or your user ID.
 
 See also the [Chef Privacy Policy](privacy-policy.md).
