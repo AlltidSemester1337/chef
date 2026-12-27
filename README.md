@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="docs/case-study.md"><b>Case study: decisions and lessons</b></a> ·
   <a href="https://www.youtube.com/watch?v=M8ywQQEteFQ">▶ Watch the 4.0 demo</a> ·
   <a href="https://www.youtube.com/playlist?list=PL3z3ETRVg-c4teb_hZ8OzLwx7ySJKoB1Q">All demos</a> ·
   <a href="docs/DEVELOPMENT.md">Developer guide</a>
