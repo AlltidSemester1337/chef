@@ -29,8 +29,8 @@ You chat (or talk) your way to a recipe, save it, adapt it, and come back to it 
 The collection is the core of the product. AI is one way to fill it, and MCP is another:
 the same recipe book can be read and extended from Claude or any other MCP client.
 
-Chef is a solo project. I own it end to end: product, Android app, backend, infrastructure, security
-and the Google Play release. It is currently in open beta on Google Play (internal testing).
+I do all the engineering and operations: Android app, backend, infrastructure, security and the
+Google Play release. Amanda Norell is the product designer. It is currently in open beta on Google Play (internal testing).
 
 ## Features
 

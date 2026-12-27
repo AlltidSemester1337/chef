@@ -2,8 +2,9 @@
 
 Chef is a recipe app with an AI assistant: an Android app (Kotlin, Jetpack Compose, Firebase), a
 [backend](https://github.com/AlltidSemester1337/chef-backend) (FastAPI on Cloud Run) and an MCP
-server that lets Claude search and save recipes. I build and run it alone. It has a handful of
-testers on Google Play's internal testing track, so nothing here has been proven at scale.
+server that lets Claude search and save recipes. I do all the engineering and operations; Amanda
+Norell is the product designer. It has a handful of testers on Google Play's internal testing
+track, so nothing here has been proven at scale.
 
 The [README](../README.md) describes what exists. This page covers three decisions: the options,
 the choice, what happened and what I would change.
@@ -24,8 +25,9 @@ repository interfaces stayed unchanged, so the rest of the app did not notice th
 without creating duplicates and verifies the result. It was rehearsed twice on a real backup in the
 emulator.
 
-**Result.** All 116 documents were verified identical at cut-over
-([chef#88](https://github.com/AlltidSemester1337/chef/pull/88)). The old database was emptied and
+**Result.** Before the cut-over, a test copy in production Firestore matched on all 116 documents
+([chef#87](https://github.com/AlltidSemester1337/chef/pull/87)), and the cut-over itself ran with
+full verification ([chef#88](https://github.com/AlltidSemester1337/chef/pull/88)). The old database was emptied and
 closed the same day, earlier than the planned 30 days, with the backups kept
 ([chef#90](https://github.com/AlltidSemester1337/chef/pull/90)).
 
@@ -75,11 +77,12 @@ of course: server-side keys from the first version.
 works, but not that a model picks the right tool with the right arguments, or that it leaves
 `save` alone when the user only asked a question.
 
-**Options.** For sign-in: the backend acts as its own OAuth authorization server, with users signing
-in with their Chef account. For quality: try it by hand, or write evaluations that run a real model
-against the server.
+**Options.** For quality: try it by hand, or write evaluations that run a real model against the
+server.
 
-**Choice.** The [OAuth server](https://github.com/AlltidSemester1337/chef-backend/pull/9), and
+**Choice.** For sign-in, the backend is its own
+[OAuth authorization server](https://github.com/AlltidSemester1337/chef-backend/pull/9), so users
+sign in with their Chef account. For quality,
 [evaluations](https://github.com/AlltidSemester1337/chef-backend/blob/main/tests/test_tool_evals.py)
 with made-up recipes. They check outcomes (which tools, which arguments, what was saved), not
 wording. They started as a manual run
