@@ -7,7 +7,6 @@ import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
 import com.formulae.chef.feature.model.isOwnedBy
-import com.formulae.chef.feature.model.parsedServingsCount
 import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
@@ -42,17 +41,7 @@ class CollectionViewModel(
     private val _selectedRecipe = MutableStateFlow<Recipe?>(null)
     val selectedRecipe: StateFlow<Recipe?> = _selectedRecipe.asStateFlow()
 
-    private val _isCookingMode = MutableStateFlow(false)
-    val isCookingMode: StateFlow<Boolean> = _isCookingMode.asStateFlow()
-
-    private val _checkedSteps = MutableStateFlow<Set<Int>>(emptySet())
-    val checkedSteps: StateFlow<Set<Int>> = _checkedSteps.asStateFlow()
-
-    private val _currentServings = MutableStateFlow<Int?>(null)
-    val currentServings: StateFlow<Int?> = _currentServings.asStateFlow()
-
-    private val _showIngredients = MutableStateFlow(true)
-    val showIngredients: StateFlow<Boolean> = _showIngredients.asStateFlow()
+    val recipeView = RecipeViewStateHolder()
 
     private val _lists = MutableStateFlow<List<RecipeList>>(emptyList())
     val lists: StateFlow<List<RecipeList>> = _lists.asStateFlow()
@@ -121,7 +110,6 @@ class CollectionViewModel(
             .distinctBy { it.id }
             .sortedByDescending { it.updatedAtTimestamp }
 
-    private var cookingRecipeId: String? = null
     private var currentUid: String? = null
     private var hasBeenShown = false
 
@@ -299,13 +287,7 @@ class CollectionViewModel(
     }
 
     fun onRecipeSelected(recipe: Recipe) {
-        if (recipe.id != cookingRecipeId) {
-            _isCookingMode.value = false
-            _checkedSteps.value = emptySet()
-            _currentServings.value = null
-            _showIngredients.value = true
-            cookingRecipeId = null
-        }
+        recipeView.onRecipeOpened(recipe)
         _selectedRecipe.value = recipe
         _variants.value = emptyList()
         _selectedVariantId.value = null
@@ -357,36 +339,6 @@ class CollectionViewModel(
         resetVariantState()
     }
 
-    fun onToggleCookingMode() {
-        val entering = !_isCookingMode.value
-        _isCookingMode.value = entering
-        if (entering) {
-            cookingRecipeId = _selectedRecipe.value?.id
-            // Keep a portion count the user already picked on the Ingredients tab (#58).
-            _currentServings.value = _currentServings.value ?: displayedRecipe.value?.parsedServingsCount()
-            _checkedSteps.value = emptySet()
-        } else {
-            cookingRecipeId = null
-            _checkedSteps.value = emptySet()
-        }
-    }
-
-    fun onStepChecked(stepIndex: Int) {
-        _checkedSteps.value = _checkedSteps.value + stepIndex
-    }
-
-    fun onStepUnchecked(stepIndex: Int) {
-        _checkedSteps.value = _checkedSteps.value - stepIndex
-    }
-
-    fun onServingsChanged(newServings: Int) {
-        _currentServings.value = newServings.coerceIn(1, MAX_SERVINGS)
-    }
-
-    fun onTabChanged(showIngredients: Boolean) {
-        _showIngredients.value = showIngredients
-    }
-
     fun clearSelectedRecipe() {
         _selectedRecipe.value = null
         resetVariantState()
@@ -394,9 +346,7 @@ class CollectionViewModel(
 
     fun onVariantSelected(variantId: String?) {
         if (variantId != _selectedVariantId.value) {
-            _isCookingMode.value = false
-            _checkedSteps.value = emptySet()
-            _currentServings.value = null
+            recipeView.onContentChanged()
         }
         _selectedVariantId.value = variantId
     }
@@ -484,7 +434,6 @@ class CollectionViewModel(
     enum class OlderRecipes { NONE, AVAILABLE, LOADING, FAILED }
 
     companion object {
-        const val MAX_SERVINGS = 30
         const val COMMUNITY_PAGE_SIZE = 50
     }
 }

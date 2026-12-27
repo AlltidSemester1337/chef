@@ -119,14 +119,16 @@ internal fun ChatRoute(
         onDispose { chatViewModel.onNavigateAway() }
     }
 
-    var showIngredients by rememberSaveable(selectedRecipe?.id) { mutableStateOf(true) }
-
     if (selectedRecipe != null) {
         DetailRoute(
             recipe = selectedRecipe!!,
             onBack = { chatViewModel.clearSelectedRecipe() },
-            showIngredients = showIngredients,
-            onTabChanged = { showIngredients = it }
+            recipeView = chatViewModel.recipeView,
+            // The chat shows no variant picker, so these are never called.
+            onVariantSelected = {},
+            onPinVariant = {},
+            onDeleteVariant = {},
+            onNavigateToChat = { chatViewModel.clearSelectedRecipe() }
         )
     } else {
         ChatContent(chatViewModel, onClose)
