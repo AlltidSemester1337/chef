@@ -22,7 +22,7 @@ These answers are derived from the app code as of 4.0.0 (CHE-41). Re-check them 
 | App activity → **Other user-generated content** (saved recipes, lists, variants, liked replies) | Yes | No | Optional | App functionality |
 | App activity → **App interactions** | Yes | No | Required | Analytics |
 | App info and performance → **Diagnostics** (AI request traces: measurements only, no message text or user ID) | Yes | No | Required | Analytics (performance and reliability) |
-| Device or other IDs → **Device or other IDs** (Firebase Analytics app-instance ID) | Yes | No | Required | Analytics |
+| Device or other IDs → **Device or other IDs** (Firebase Analytics app-instance ID, not the advertising ID) | Yes | No | Required | Analytics |
 | Audio → Voice or sound recordings | **No**. Speech-to-text runs through the device's `SpeechRecognizer` service, and only text reaches Chef | — | — | — |
 
 Not collected: location, financial info, health info, photos/videos, files, calendar, contacts, web browsing, installed apps.
