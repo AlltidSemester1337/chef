@@ -46,6 +46,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.chat.ui.ChefOverlay
 import com.formulae.chef.feature.collection.ui.RecipeVideoSection
+import com.formulae.chef.feature.feedback.NoEmailAppDialog
+import com.formulae.chef.feature.feedback.openFeedbackEmail
 import com.formulae.chef.feature.home.HomeScreenViewModel
 import com.formulae.chef.feature.home.HomeUiState
 import com.formulae.chef.feature.home.HomeViewModel
@@ -147,6 +149,7 @@ private fun HomeScreenContent(
     val coroutineScope = rememberCoroutineScope()
     var showLegalInfo by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    var showNoEmailApp by remember { mutableStateOf(false) }
     val overlayViewModel: OverlayChatViewModel = viewModel(
         factory = remember { OverlayChatViewModelFactory() }
     )
@@ -188,6 +191,7 @@ private fun HomeScreenContent(
                         )
                     }
                     AccountMenu(
+                        onSendFeedback = { showNoEmailApp = !openFeedbackEmail(context) },
                         onSignOut = onSignOut,
                         onDeleteAccount = if (currentUserUid != null) {
                             { showDeleteAccountConfirm = true }
@@ -335,6 +339,10 @@ private fun HomeScreenContent(
             EmailVerificationRequiredDialog(
                 onDismiss = overlayViewModel::onEmailVerificationRequiredDialogDismissed
             )
+        }
+
+        if (showNoEmailApp) {
+            NoEmailAppDialog(onDismiss = { showNoEmailApp = false })
         }
 
         if (showLegalInfo) {
