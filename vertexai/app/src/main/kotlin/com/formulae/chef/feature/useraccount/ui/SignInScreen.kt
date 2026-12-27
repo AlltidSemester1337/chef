@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -82,7 +84,8 @@ internal fun SignInRoute(
         { viewModel.updateEmail(it) },
         { viewModel.updatePassword(it) },
         { viewModel.onToggleSignUpMode(it) },
-        { viewModel.onPrimaryCtaClick() }
+        { viewModel.onPrimaryCtaClick() },
+        { viewModel.onForgotPasswordClick() }
     )
 }
 
@@ -94,7 +97,8 @@ private fun SignUpScreen(
     onUpdateEmail: (String) -> Unit,
     onUpdatePassword: (String) -> Unit,
     onToggleSignUpMode: (Boolean) -> Unit,
-    onPrimaryCtaClick: () -> Unit
+    onPrimaryCtaClick: () -> Unit,
+    onForgotPasswordClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -156,7 +160,11 @@ private fun SignUpScreen(
                     label = stringResource(R.string.email),
                     placeholder = "name@email.com",
                     value = email.value,
-                    onValueChange = onUpdateEmail
+                    onValueChange = onUpdateEmail,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        autoCorrectEnabled = false
+                    )
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -167,8 +175,24 @@ private fun SignUpScreen(
                     supportingText = stringResource(R.string.password_supporting_text),
                     value = password.value,
                     onValueChange = onUpdatePassword,
-                    visualTransformation = PasswordVisualTransformation()
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    )
                 )
+
+                if (!isSignUpMode.value) {
+                    TextButton(
+                        onClick = onForgotPasswordClick,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.forgot_password),
+                            style = AppTypography.labelMedium.copy(color = Terracotta600)
+                        )
+                    }
+                }
             }
 
             // Primary CTA — reads "Sign in" by default, "Create account" when the sign-up toggle is on
@@ -232,6 +256,7 @@ fun PreviewSignUpScreen() {
         onUpdateEmail = { },
         onUpdatePassword = { },
         onToggleSignUpMode = { },
-        onPrimaryCtaClick = { }
+        onPrimaryCtaClick = { },
+        onForgotPasswordClick = { }
     )
 }

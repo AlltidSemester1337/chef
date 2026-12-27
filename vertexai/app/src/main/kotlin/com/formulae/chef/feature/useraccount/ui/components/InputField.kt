@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -26,7 +27,8 @@ fun InputField(
     value: String? = null,
     onValueChange: (String) -> Unit,
     supportingText: String? = null,
-    visualTransformation: VisualTransformation? = null
+    visualTransformation: VisualTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -59,7 +61,8 @@ fun InputField(
                     unfocusedPlaceholderColor = TextSecondary
                 ),
                 placeholder = { Text(placeholder, style = AppTypography.bodyLarge) },
-                visualTransformation = visualTransformation ?: VisualTransformation.None
+                visualTransformation = visualTransformation ?: VisualTransformation.None,
+                keyboardOptions = keyboardOptions
             )
 
             supportingText?.let { text ->

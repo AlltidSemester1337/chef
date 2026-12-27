@@ -37,6 +37,10 @@ class UserSessionServiceFirebaseImpl : UserSessionService {
         return currentUser.firstOrNull()
     }
 
+    override suspend fun sendPasswordResetEmail(email: String) {
+        Firebase.auth.sendPasswordResetEmail(email).await()
+    }
+
     override suspend fun signInUid(uid: String): FirebaseUser? {
         Firebase.auth.signInWithCustomToken(uid).await()
         return currentUser.firstOrNull()

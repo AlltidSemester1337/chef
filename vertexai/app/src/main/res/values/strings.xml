@@ -41,6 +41,16 @@
     <string name="welcome_message">Welcome to Chef!</string>
     <string name="account_already_exists_error">An account with this email already exists. Try signing in instead.</string>
     <string name="create_account_generic_error">Something went wrong creating your account. Please try again.</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="invalid_credentials_error">Invalid credentials, please try again.</string>
+    <string name="missing_credentials_error">Enter your email and password.</string>
+    <string name="network_error">No connection. Check your network and try again.</string>
+    <string name="too_many_attempts_error">Too many attempts. Please try again later.</string>
+    <string name="sign_in_generic_error">Couldn\'t sign you in. Please try again.</string>
+    <string name="reset_password_missing_email">Enter your email address first.</string>
+    <string name="reset_password_invalid_email">Enter a valid email address.</string>
+    <string name="reset_password_sent">If that email has an account, a reset link is on its way.</string>
+    <string name="reset_password_generic_error">Couldn\'t send the email. Please try again.</string>
 
     <!-- Summarize sample strings -->
     <string name="summarize_label">Text</string>

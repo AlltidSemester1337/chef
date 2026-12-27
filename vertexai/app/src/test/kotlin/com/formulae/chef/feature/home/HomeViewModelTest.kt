@@ -215,6 +215,8 @@ private class AnonymousSession : UserSessionService {
     override val currentUser: Flow<FirebaseUser?> = flowOf(null)
     override var anonymousSession: Boolean = true
     override suspend fun signInEmailPassword(email: String, password: String): FirebaseUser? = null
+    override suspend fun sendPasswordResetEmail(email: String) = error("Not used")
+
     override suspend fun signInUid(uid: String): FirebaseUser? = null
     override suspend fun createUser(email: String, password: String): FirebaseUser = error("Not used")
     override fun signOut() = Unit

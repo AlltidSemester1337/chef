@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
@@ -70,15 +71,28 @@ class SignInViewModel(
                     Log.d("SignInViewModel", "User is null, invalid credentials")
                     Toast.makeText(
                         context,
-                        "Invalid credentials, please try again.",
+                        context.getString(R.string.invalid_credentials_error),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             } catch (e: Exception) {
-                // Log the exception for debugging
                 Log.e("SignInViewModel", "Error signing in", e)
+                showToast(signInErrorMessage(e))
             }
         }
+    }
+
+    fun onForgotPasswordClick() {
+        viewModelScope.launch {
+            val message = requestPasswordReset(userSessionService, email.value) { e ->
+                Log.w("SignInViewModel", "Password reset request failed", e)
+            }
+            showToast(message)
+        }
+    }
+
+    private fun showToast(@StringRes message: Int) {
+        Toast.makeText(getApplication<Application>(), message, Toast.LENGTH_LONG).show()
     }
 
     fun onSkipSignInClick() {
