@@ -18,9 +18,7 @@
 
 ## Det här ber vi dig om
 
-- **Var kvar i testet i minst 14 dagar.** Google kräver ett längre test innan appen kan släppas för alla.
-- **Laga gärna minst en rätt** med ett recept från appen.
-- **Berätta vad som är krångligt, konstigt eller fult.** Korta svar räcker.
+- **Berätta vad som är inte funkar, saknas, är krångligt, konstigt eller fult.** Korta svar räcker.
 
 ## Bra att veta
 
@@ -30,4 +28,4 @@
 - Recept, tips och svar skapas av AI och kan ha fel, till exempel om tillagningstider eller allergener. Använd eget omdöme.
 - Din e-postadress används för testet och ditt konto, inte för reklam. Läs mer i [integritetspolicyn](privacy-policy.md) och om [hur du raderar ditt konto](delete-account.md) (på engelska).
 
-Chef utvecklas av Karl Enberg, med design av Amanda Norell. Koden är öppen: [app](https://github.com/AlltidSemester1337/chef) och [backend](https://github.com/AlltidSemester1337/chef-backend).
+Chef utvecklas av Karl Enberg, med design av Amanda Enberg. Koden är öppen: [app](https://github.com/AlltidSemester1337/chef) och [backend](https://github.com/AlltidSemester1337/chef-backend).
