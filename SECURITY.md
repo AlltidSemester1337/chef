@@ -48,7 +48,7 @@ from the assessments are tracked privately.
 On 2026-10-06 it turned out that a release build on the internal testing track contained
 credentials and database exports. The credentials were deleted or rotated, a
 [build guard](https://github.com/AlltidSemester1337/chef/pull/85) was added, and the AI keys were
-later moved to the backend. The [case study](docs/case-study.md) describes it.
+later moved to the backend.
 
 ## What holds up
 
