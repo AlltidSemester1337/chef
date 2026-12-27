@@ -14,6 +14,12 @@ sealed class BackendException(message: String) : Exception(message) {
     /** 403: the user must verify their email address first. */
     class EmailVerificationRequired : BackendException("Email verification required")
 
+    /** 403 `recent_sign_in_required`: the password must be entered again. */
+    class RecentSignInRequired : BackendException("Recent sign-in required")
+
+    /** 503 `deletion_incomplete`: part of the account is still there; deleting again is safe. */
+    class DeletionIncomplete : BackendException("Account deletion was not completed")
+
     /** 401: missing or rejected ID / App Check token. */
     class Unauthorized : BackendException("Backend rejected the credentials")
 
@@ -32,7 +38,9 @@ sealed class BackendException(message: String) : Exception(message) {
                 status == 429 && detail == "rate_limited" -> RateLimited()
                 status == 429 -> QuotaExceeded()
                 status == 403 && detail == "email_verification_required" -> EmailVerificationRequired()
+                status == 403 && detail == "recent_sign_in_required" -> RecentSignInRequired()
                 status == 401 -> Unauthorized()
+                status == 503 && detail == "deletion_incomplete" -> DeletionIncomplete()
                 status >= 500 -> Upstream(status)
                 else -> UnexpectedResponse(status, detail)
             }

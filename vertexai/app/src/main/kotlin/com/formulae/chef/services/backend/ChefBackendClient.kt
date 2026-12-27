@@ -43,12 +43,26 @@ fun interface CookingResourcesService {
     suspend fun fetchCookingResources(languageTag: String): List<CookingResource>
 }
 
+/** Deletes the signed-in user's account and data. Seam for ViewModel tests. */
+fun interface AccountDeletionService {
+    /**
+     * Needs an ID token from a sign-in in the last few minutes.
+     *
+     * @throws BackendException for error responses, `IOException` for network failures.
+     */
+    suspend fun deleteAccount()
+}
+
 /** HTTP client for chef-backend, which proxies the AI, image and TTS calls. */
 class ChefBackendClient(
     private val baseUrl: String,
     private val tokenProvider: BackendTokenProvider = FirebaseBackendTokenProvider(),
     private val transport: BackendTransport = HttpUrlConnectionTransport()
-) : AiCompletionService, TextToSpeechService, RecipeImageService, CookingResourcesService {
+) : AiCompletionService,
+    TextToSpeechService,
+    RecipeImageService,
+    CookingResourcesService,
+    AccountDeletionService {
 
     override suspend fun complete(purpose: AiPurpose, messages: List<Content>): Completion {
         val body = CompletionRequests.buildRequestBody(purpose, messages)
@@ -73,27 +87,42 @@ class ChefBackendClient(
         return CookingResourcesRequests.parseResponse(response.decodeToString())
     }
 
+    override suspend fun deleteAccount() {
+        send("DELETE", "/v1/account", null, DELETE_ACCOUNT_READ_TIMEOUT_MS, HTTP_NO_CONTENT)
+    }
+
+    private suspend fun post(path: String, jsonBody: String, readTimeoutMs: Int): ByteArray =
+        send("POST", path, jsonBody, readTimeoutMs, HTTP_OK)
+
     // Tokens are cached by Firebase. If the backend still rejects them (e.g. revoked or a fresh
     // custom claim), retry once with newly minted tokens before giving up.
-    private suspend fun post(path: String, jsonBody: String, readTimeoutMs: Int): ByteArray =
+    private suspend fun send(
+        method: String,
+        path: String,
+        jsonBody: String?,
+        readTimeoutMs: Int,
+        expectedStatus: Int
+    ): ByteArray =
         try {
-            postOnce(path, jsonBody, readTimeoutMs, forceRefresh = false)
+            sendOnce(method, path, jsonBody, readTimeoutMs, expectedStatus, forceRefresh = false)
         } catch (e: BackendException.Unauthorized) {
-            postOnce(path, jsonBody, readTimeoutMs, forceRefresh = true)
+            sendOnce(method, path, jsonBody, readTimeoutMs, expectedStatus, forceRefresh = true)
         }
 
-    private suspend fun postOnce(
+    private suspend fun sendOnce(
+        method: String,
         path: String,
-        jsonBody: String,
+        jsonBody: String?,
         readTimeoutMs: Int,
+        expectedStatus: Int,
         forceRefresh: Boolean
     ): ByteArray {
         val headers = tokenProvider.authHeaders(forceRefresh)
-        val response = transport.post(baseUrl.trimEnd('/') + path, headers, jsonBody, readTimeoutMs)
-        if (response.status != HTTP_OK) {
+        val response = transport.send(method, baseUrl.trimEnd('/') + path, headers, jsonBody, readTimeoutMs)
+        if (response.status != expectedStatus) {
             val exception = BackendException.fromResponse(response.status, response.body.decodeToString())
             // Not the raw body: a 422 body echoes the request, i.e. user content.
-            Log.e(TAG, "POST $path failed: ${exception.message}")
+            Log.e(TAG, "$method $path failed: ${exception.message}")
             throw exception
         }
         return response.body
@@ -102,6 +131,7 @@ class ChefBackendClient(
     private companion object {
         const val TAG = "ChefBackendClient"
         const val HTTP_OK = 200
+        const val HTTP_NO_CONTENT = 204
 
         // Cloud Run may cold-start, and long chat answers take a while to generate.
         const val AI_READ_TIMEOUT_MS = 90_000
@@ -109,5 +139,8 @@ class ChefBackendClient(
 
         // Image generation, JPEG conversion and the upload all happen before the server answers.
         const val IMAGE_READ_TIMEOUT_MS = 120_000
+
+        // The backend deletes documents and images one by one before it answers.
+        const val DELETE_ACCOUNT_READ_TIMEOUT_MS = 120_000
     }
 }

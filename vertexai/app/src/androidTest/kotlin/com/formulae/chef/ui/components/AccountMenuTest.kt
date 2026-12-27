@@ -17,13 +17,13 @@ class AccountMenuTest {
     @Test
     fun menuItemsAreHiddenUntilOverflowIsOpened() {
         composeTestRule.setContent {
-            AccountMenu(onSignOut = {}, onDeleteAccount = {})
+            AccountMenu(onSendFeedback = {}, onSignOut = {}, onDeleteAccount = {})
         }
 
         composeTestRule.onNodeWithText("Sign out").assertDoesNotExist()
         composeTestRule.onNodeWithText("Delete account").assertDoesNotExist()
 
-        composeTestRule.onNodeWithContentDescription("Account options").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
 
         composeTestRule.onNodeWithText("Sign out").assertIsDisplayed()
         composeTestRule.onNodeWithText("Delete account").assertIsDisplayed()
@@ -34,10 +34,10 @@ class AccountMenuTest {
         var deleteCount = 0
         var signOutCount = 0
         composeTestRule.setContent {
-            AccountMenu(onSignOut = { signOutCount++ }, onDeleteAccount = { deleteCount++ })
+            AccountMenu(onSendFeedback = {}, onSignOut = { signOutCount++ }, onDeleteAccount = { deleteCount++ })
         }
 
-        composeTestRule.onNodeWithContentDescription("Account options").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
         composeTestRule.onNodeWithText("Delete account").performClick()
 
         assertEquals(1, deleteCount)
@@ -49,10 +49,10 @@ class AccountMenuTest {
     fun signOutItemInvokesCallback() {
         var signOutCount = 0
         composeTestRule.setContent {
-            AccountMenu(onSignOut = { signOutCount++ }, onDeleteAccount = {})
+            AccountMenu(onSendFeedback = {}, onSignOut = { signOutCount++ }, onDeleteAccount = {})
         }
 
-        composeTestRule.onNodeWithContentDescription("Account options").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
         composeTestRule.onNodeWithText("Sign out").performClick()
 
         assertEquals(1, signOutCount)
@@ -61,12 +61,32 @@ class AccountMenuTest {
     @Test
     fun deleteAccountIsNotOfferedWithoutCallback() {
         composeTestRule.setContent {
-            AccountMenu(onSignOut = {}, onDeleteAccount = null)
+            AccountMenu(onSendFeedback = {}, onSignOut = {}, onDeleteAccount = null)
         }
 
-        composeTestRule.onNodeWithContentDescription("Account options").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
 
         composeTestRule.onNodeWithText("Sign out").assertIsDisplayed()
         composeTestRule.onNodeWithText("Delete account").assertDoesNotExist()
+    }
+
+    @Test
+    fun sendFeedbackItemInvokesCallback() {
+        var feedbackCount = 0
+        var signOutCount = 0
+        composeTestRule.setContent {
+            AccountMenu(
+                onSendFeedback = { feedbackCount++ },
+                onSignOut = { signOutCount++ },
+                onDeleteAccount = null
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Send feedback").performClick()
+
+        assertEquals(1, feedbackCount)
+        assertEquals(0, signOutCount)
+        composeTestRule.onNodeWithText("Send feedback").assertDoesNotExist()
     }
 }

@@ -4,13 +4,14 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** URLs, bodies, headers and error handling of [ChefBackendClient] against a fake transport. */
 class ChefBackendClientUnitTest {
 
-    private class Request(val url: String, val headers: Map<String, String>, val body: String)
+    private class Request(val method: String, val url: String, val headers: Map<String, String>, val body: String?)
 
     private val requests = mutableListOf<Request>()
     private val responses = ArrayDeque<BackendResponse>()
@@ -22,8 +23,8 @@ class ChefBackendClientUnitTest {
             tokenRefreshes += forceRefresh
             mapOf("Authorization" to "Bearer id-$forceRefresh", "X-Firebase-AppCheck" to "app-check")
         },
-        transport = { url, headers, body, _ ->
-            requests += Request(url, headers, body)
+        transport = { method, url, headers, body, _ ->
+            requests += Request(method, url, headers, body)
             responses.removeFirstOrNull() ?: throw IOException("No response queued")
         }
     )
@@ -41,7 +42,7 @@ class ChefBackendClientUnitTest {
         assertEquals("https://img.example/recipes%2Fa.jpg?alt=media", url)
         val request = requests.single()
         assertEquals("https://backend.example/v1/images/recipe", request.url)
-        assertEquals("Recipe: Pancakes", JSONObject(request.body).getString("recipe"))
+        assertEquals("Recipe: Pancakes", JSONObject(request.body!!).getString("recipe"))
         assertEquals("Bearer id-false", request.headers["Authorization"])
         assertEquals("app-check", request.headers["X-Firebase-AppCheck"])
     }
@@ -55,7 +56,7 @@ class ChefBackendClientUnitTest {
         assertEquals(listOf("T"), resources.map { it.title })
         val request = requests.single()
         assertEquals("https://backend.example/v1/cooking-resources", request.url)
-        assertEquals("sv-SE", JSONObject(request.body).getString("locale"))
+        assertEquals("sv-SE", JSONObject(request.body!!).getString("locale"))
     }
 
     @Test(expected = BackendException.RateLimited::class)
@@ -103,5 +104,37 @@ class ChefBackendClientUnitTest {
 
         assertTrue(result.exceptionOrNull() is BackendException.Unauthorized)
         assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun deleteAccount_sendsAuthenticatedDeleteWithoutBody() = runTest {
+        respond(204, "")
+
+        client.deleteAccount()
+
+        val request = requests.single()
+        assertEquals("DELETE", request.method)
+        assertEquals("https://backend.example/v1/account", request.url)
+        assertNull(request.body)
+        assertEquals("Bearer id-false", request.headers["Authorization"])
+        assertEquals("app-check", request.headers["X-Firebase-AppCheck"])
+    }
+
+    @Test(expected = BackendException.RecentSignInRequired::class)
+    fun deleteAccount_oldSignIn_throwsRecentSignInRequired() = runTest {
+        respond(403, """{"detail":"recent_sign_in_required"}""")
+        client.deleteAccount()
+    }
+
+    @Test(expected = BackendException.DeletionIncomplete::class)
+    fun deleteAccount_incomplete_throwsDeletionIncomplete() = runTest {
+        respond(503, """{"detail":"deletion_incomplete"}""")
+        client.deleteAccount()
+    }
+
+    @Test(expected = BackendException.UnexpectedResponse::class)
+    fun deleteAccount_anyOtherSuccessStatus_isNotTreatedAsDeleted() = runTest {
+        respond(200, "")
+        client.deleteAccount()
     }
 }
