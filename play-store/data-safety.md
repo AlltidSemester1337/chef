@@ -8,7 +8,7 @@ These answers are derived from the app code as of 4.0.0 (CHE-41). Re-check them 
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all user data collected by your app encrypted in transit? | **Yes** (Firebase SDKs, Berget.ai, GCP and Langfuse all use HTTPS) |
-| Do you provide a way for users to request that their data is deleted? | **Yes**. In-app deletion and the web page `docs/delete-account.md` |
+| Do you provide a way for users to request that their data is deleted? | **Yes**. In-app deletion (Home → ⋮ → Delete account) removes the account and its data; saved recipes stay shared, without a link to the account. Web page: `docs/delete-account.md` |
 
 > "Shared" in Play's sense excludes transfers to **service providers** that process data on your behalf. Berget.ai, Google Cloud and Langfuse act as processors, so the data below is **collected, not shared**.
 

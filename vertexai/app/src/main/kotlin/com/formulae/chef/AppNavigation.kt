@@ -118,6 +118,11 @@ fun AppNavigation(
                         // account's cached chat history and uid-bound Firebase repositories.
                         navController.clearBackStack(CHAT_ROUTE_PATTERN)
                         navController.clearBackStack(ChefRoutes.COLLECTION_PATTERN)
+                    },
+                    // Ends the chat and collection ViewModels before the account is deleted.
+                    onStopBackgroundWork = {
+                        navController.clearBackStack(CHAT_ROUTE_PATTERN)
+                        navController.clearBackStack(ChefRoutes.COLLECTION_PATTERN)
                     }
                 )
             }

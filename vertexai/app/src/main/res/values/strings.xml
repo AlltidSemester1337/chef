@@ -41,6 +41,16 @@
     <string name="welcome_message">Welcome to Chef!</string>
     <string name="account_already_exists_error">An account with this email already exists. Try signing in instead.</string>
     <string name="create_account_generic_error">Something went wrong creating your account. Please try again.</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="invalid_credentials_error">Invalid credentials, please try again.</string>
+    <string name="missing_credentials_error">Enter your email and password.</string>
+    <string name="network_error">No connection. Check your network and try again.</string>
+    <string name="too_many_attempts_error">Too many attempts. Please try again later.</string>
+    <string name="sign_in_generic_error">Couldn\'t sign you in. Please try again.</string>
+    <string name="reset_password_missing_email">Enter your email address first.</string>
+    <string name="reset_password_invalid_email">Enter a valid email address.</string>
+    <string name="reset_password_sent">If that email has an account, a reset link is on its way.</string>
+    <string name="reset_password_generic_error">Couldn\'t send the email. Please try again.</string>
 
     <!-- Summarize sample strings -->
     <string name="summarize_label">Text</string>
@@ -64,4 +74,17 @@
     <string name="start_recording">Start Recording</string>
     <string name="stop_recording">Stop Recording</string>
     <string name="delete_clip">Delete Recorded Clip</string>
+    <string name="delete_account_title">Delete account?</string>
+    <string name="delete_account_explanation">Your account, chat history, lists, preferences and private recipes are deleted. Recipes you saved are shared with other users and stay, without a link to your account. This cannot be undone.\n\nEnter your password to confirm.</string>
+    <string name="delete_account_confirm">Delete</string>
+    <string name="delete_account_done">Your account has been deleted.</string>
+    <string name="delete_account_missing_password">Enter your password.</string>
+    <string name="delete_account_wrong_password">Wrong password. Nothing was deleted.</string>
+    <string name="delete_account_wrong_password_unconfirmed">Wrong password, or the account is already deleted. To check, sign out and try to sign in.</string>
+    <string name="delete_account_offline">No connection. Nothing was deleted.</string>
+    <string name="delete_account_password_again">Enter your password again.</string>
+    <string name="delete_account_incomplete">The deletion was not finished. Please try again.</string>
+    <string name="delete_account_unconfirmed">We couldn\'t confirm that your account was deleted. Check your network and try again.</string>
+    <string name="delete_account_failed">Couldn\'t delete your account. Please try again.</string>
+    <string name="cancel">Cancel</string>
 </resources>

@@ -5,10 +5,10 @@ Chef is developed and operated by Karl Enberg. You can delete your Chef account 
 ## Option 1: In the app (immediate)
 
 1. Open Chef and sign in.
-2. On the **Home** screen, scroll to the bottom.
-3. Tap **Delete account** and confirm.
+2. On the **Home** screen, tap the **⋮** menu at the top right.
+3. Tap **Delete account**, enter your password and tap **Delete**.
 
-Your account is deleted immediately. If Chef asks you to sign in again first (a security requirement for recently inactive sessions), sign out, sign back in, and repeat the steps.
+Your account and data are deleted right away and you are signed out. This cannot be undone. If Chef says the deletion was not finished, try again. The copy cached on your device is cleared the next time the app starts.
 
 ## Option 2: By email (no app needed)
 
@@ -17,13 +17,13 @@ Send an email to **humlekottekonsult@gmail.com** from the address you use with C
 ## What is deleted
 
 - Your sign-in account (email address and credentials)
-- Your chat history, liked messages, recipe lists, detected preferences, and usage counter.
-  - **Email option:** deleted together with your account.
-  - **In-app option:** these can no longer be accessed once the account is gone, but the app does not yet remove them automatically. To have them erased, also send the email described in Option 2 and we will delete them within 30 days.
+- Your chat history, liked messages, recipe lists, detected preferences and saved cooking resources
+- Your usage counters, and access you have given other apps to your recipes
+- Your private recipes, including their variants and images
 
 ## What is kept
 
-- **Recipes you saved to the shared recipe collection** stay available to other Chef users. After deletion they are no longer linked to an account you can access. If you want them removed too, say so in your deletion email.
+- **Recipes you saved** are shared with other Chef users and stay available to them, without a link to your account. If you want them removed too, send us an email **before** you delete your account and name the recipes: afterwards we can no longer tell which ones were yours.
 - Analytics data is kept for a limited time and then deleted automatically.
 - Diagnostic traces of AI requests are kept. They contain technical measurements only, not your messages, Chef's replies or your user ID.
 

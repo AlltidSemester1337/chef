@@ -1,6 +1,5 @@
 package com.formulae.chef
 
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,13 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +41,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.chat.ui.ChefOverlay
 import com.formulae.chef.feature.collection.ui.RecipeVideoSection
+import com.formulae.chef.feature.feedback.NoEmailAppDialog
+import com.formulae.chef.feature.feedback.openFeedbackEmail
 import com.formulae.chef.feature.home.HomeScreenViewModel
 import com.formulae.chef.feature.home.HomeUiState
 import com.formulae.chef.feature.home.HomeViewModel
 import com.formulae.chef.feature.model.CookingResource
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeOfTheMonth
+import com.formulae.chef.feature.useraccount.AccountDeletionViewModel
+import com.formulae.chef.feature.useraccount.ui.DeleteAccountDialog
 import com.formulae.chef.services.authentication.UserSessionService
 import com.formulae.chef.ui.components.AccountMenu
 import com.formulae.chef.ui.components.BetaQuotaExceededDialog
@@ -67,9 +66,7 @@ import com.formulae.chef.ui.theme.Terracotta100
 import com.formulae.chef.ui.theme.Terracotta600
 import com.formulae.chef.ui.theme.TextPrimary
 import com.formulae.chef.ui.theme.TextSecondary
-import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.UserInfo
-import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -78,7 +75,8 @@ fun HomeScreen(
     onNavigateToCollection: () -> Unit = {},
     onNavigateToCommunity: () -> Unit = {},
     onOpenRecipe: (recipeId: String) -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onStopBackgroundWork: () -> Unit = {}
 ) {
     var isLoading by remember { mutableStateOf(true) }
     val currentUser by produceState<UserInfo?>(initialValue = null) {
@@ -125,6 +123,10 @@ fun HomeScreen(
             onNavigateToCommunity = onNavigateToCommunity,
             onOpenRecipe = onOpenRecipe,
             onSignOut = onSignOut,
+            onStopBackgroundWork = {
+                cookingViewModel.cancelPendingWork()
+                onStopBackgroundWork()
+            },
             homeUiState = if (signedIn) cookingUiState else HomeUiState()
         )
     }
@@ -140,13 +142,24 @@ private fun HomeScreenContent(
     onNavigateToCommunity: () -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
     onSignOut: () -> Unit,
+    onStopBackgroundWork: () -> Unit,
     homeUiState: HomeUiState = HomeUiState()
 ) {
     val onRecipeClick: (Recipe) -> Unit = { recipe -> recipe.id?.let(onOpenRecipe) }
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     var showLegalInfo by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    val deletionViewModel: AccountDeletionViewModel = viewModel(
+        factory = remember { AccountDeletionViewModelFactory(userSessionService, context) }
+    )
+    val deletionState by deletionViewModel.uiState.collectAsState()
+    LaunchedEffect(deletionState.deleted) {
+        if (deletionState.deleted) {
+            Toast.makeText(context, R.string.delete_account_done, Toast.LENGTH_LONG).show()
+            onSignOut()
+        }
+    }
+    var showNoEmailApp by remember { mutableStateOf(false) }
     val overlayViewModel: OverlayChatViewModel = viewModel(
         factory = remember { OverlayChatViewModelFactory() }
     )
@@ -188,6 +201,7 @@ private fun HomeScreenContent(
                         )
                     }
                     AccountMenu(
+                        onSendFeedback = { showNoEmailApp = !openFeedbackEmail(context) },
                         onSignOut = onSignOut,
                         onDeleteAccount = if (currentUserUid != null) {
                             { showDeleteAccountConfirm = true }
@@ -337,51 +351,24 @@ private fun HomeScreenContent(
             )
         }
 
+        if (showNoEmailApp) {
+            NoEmailAppDialog(onDismiss = { showNoEmailApp = false })
+        }
+
         if (showLegalInfo) {
             LegalInfoDialog(onDismiss = { showLegalInfo = false })
         }
 
-        if (showDeleteAccountConfirm) {
-            AlertDialog(
-                onDismissRequest = { showDeleteAccountConfirm = false },
-                title = { Text("Delete account?") },
-                text = {
-                    Text(
-                        "This permanently deletes your account and cannot be undone. " +
-                            "Your saved recipes will remain, but you'll lose access to them."
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
+        // In progress or failed survives a recreated activity, which resets the local flag.
+        if (showDeleteAccountConfirm || deletionState.inProgress || deletionState.error != null) {
+            DeleteAccountDialog(
+                state = deletionState,
+                onPasswordChange = deletionViewModel::onPasswordChange,
+                onConfirm = { deletionViewModel.submit(onStopBackgroundWork) },
+                onDismiss = {
+                    if (!deletionState.inProgress) {
                         showDeleteAccountConfirm = false
-                        coroutineScope.launch {
-                            try {
-                                userSessionService.deleteUser(currentUserUid.orEmpty())
-                                onSignOut()
-                            } catch (e: FirebaseAuthRecentLoginRequiredException) {
-                                Log.w("HomeScreen", "Delete account requires a fresh sign-in", e)
-                                Toast.makeText(
-                                    context,
-                                    "For your security, please sign out and sign back in, " +
-                                        "then try deleting your account again.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } catch (e: Exception) {
-                                Log.e("HomeScreen", "Failed to delete account", e)
-                                Toast.makeText(
-                                    context,
-                                    "Failed to delete account. Please try again.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteAccountConfirm = false }) {
-                        Text("Cancel")
+                        deletionViewModel.onDismiss()
                     }
                 }
             )

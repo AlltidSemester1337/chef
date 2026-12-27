@@ -142,10 +142,6 @@ internal fun CollectionRoute(
     val isLoading by collectionViewModel.isLoading.collectAsState()
     val selectedRecipe by collectionViewModel.selectedRecipe.collectAsState()
     val displayedRecipe by collectionViewModel.displayedRecipe.collectAsState()
-    val isCookingMode by collectionViewModel.isCookingMode.collectAsState()
-    val showIngredients by collectionViewModel.showIngredients.collectAsState()
-    val checkedSteps by collectionViewModel.checkedSteps.collectAsState()
-    val currentServings by collectionViewModel.currentServings.collectAsState()
     val lists by collectionViewModel.lists.collectAsState()
     val viewingListId by collectionViewModel.viewingListId.collectAsState()
     val variants by collectionViewModel.variants.collectAsState()
@@ -340,19 +336,11 @@ internal fun CollectionRoute(
                     recipe = displayedRecipe ?: selectedRecipe!!,
                     // Recipe opened from Home (#56): Back returns to Home, else to the list.
                     onBack = { navController.navigateBackFromRecipe(collectionViewModel::clearSelectedRecipe) },
-                    isCookingMode = isCookingMode,
-                    showIngredients = showIngredients,
-                    checkedSteps = checkedSteps,
-                    currentServings = currentServings,
+                    recipeView = collectionViewModel.recipeView,
                     listNames = listNamesForRecipe(selectedRecipe!!),
                     variants = variants,
                     selectedVariantId = selectedVariantId,
                     isOwner = collectionViewModel.isRecipeOwner,
-                    onToggleCookingMode = collectionViewModel::onToggleCookingMode,
-                    onTabChanged = collectionViewModel::onTabChanged,
-                    onStepChecked = collectionViewModel::onStepChecked,
-                    onStepUnchecked = collectionViewModel::onStepUnchecked,
-                    onServingsChanged = collectionViewModel::onServingsChanged,
                     onVariantSelected = collectionViewModel::onVariantSelected,
                     onPinVariant = collectionViewModel::onPinVariant,
                     onDeleteVariant = collectionViewModel::onDeleteVariant,

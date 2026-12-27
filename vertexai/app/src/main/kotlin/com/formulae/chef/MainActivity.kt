@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.formulae.chef.services.authentication.UserSessionServiceFirebaseImpl
+import com.formulae.chef.services.persistence.FirestoreLocalAccountData
 import com.formulae.chef.services.persistence.RecipeListRepositoryImpl
 import com.formulae.chef.services.persistence.RecipeRepositoryImpl
 import com.formulae.chef.services.persistence.RecipeVariantRepositoryImpl
@@ -66,6 +67,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(LIGHT_NAV_BAR_SCRIM, DARK_NAV_BAR_SCRIM)
         )
+        // Must run before anything else uses Firestore.
+        FirestoreLocalAccountData.clearCacheIfScheduled(this)
         val recipeRepository = RecipeRepositoryImpl()
         val recipeListRepository = RecipeListRepositoryImpl()
         val recipeVariantRepository = RecipeVariantRepositoryImpl()

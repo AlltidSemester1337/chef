@@ -2,6 +2,7 @@ package com.formulae.chef.services.authentication
 
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseUser
@@ -37,6 +38,10 @@ class UserSessionServiceFirebaseImpl : UserSessionService {
         return currentUser.firstOrNull()
     }
 
+    override suspend fun sendPasswordResetEmail(email: String) {
+        Firebase.auth.sendPasswordResetEmail(email).await()
+    }
+
     override suspend fun signInUid(uid: String): FirebaseUser? {
         Firebase.auth.signInWithCustomToken(uid).await()
         return currentUser.firstOrNull()
@@ -52,7 +57,11 @@ class UserSessionServiceFirebaseImpl : UserSessionService {
         Firebase.auth.signOut()
     }
 
-    override suspend fun deleteUser(uid: String) {
-        Firebase.auth.currentUser!!.delete().await()
+    override suspend fun reauthenticate(password: String) {
+        val user = checkNotNull(Firebase.auth.currentUser) { "Nobody is signed in" }
+        val email = checkNotNull(user.email) { "The account has no email address" }
+        // Trimmed like at sign-in and sign-up.
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password.trim())).await()
+        user.getIdToken(true).await()
     }
 }

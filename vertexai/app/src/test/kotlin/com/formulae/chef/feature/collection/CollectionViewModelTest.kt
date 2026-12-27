@@ -387,225 +387,43 @@ class CollectionViewModelTest {
     }
 
     @Test
-    fun `isCookingMode is initially false`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        assertFalse(viewModel.isCookingMode.value)
-    }
-
-    @Test
-    fun `onToggleCookingMode enables cooking mode`() = runTest(testDispatcher) {
+    fun `clearSelectedRecipe and re-selecting the same recipe keeps the cooking state`() = runTest(testDispatcher) {
         val (viewModel, _) = makeViewModel()
         advanceUntilIdle()
         viewModel.onRecipeSelected(sampleRecipes[0])
-
-        viewModel.onToggleCookingMode()
-
-        assertTrue(viewModel.isCookingMode.value)
-    }
-
-    @Test
-    fun `onToggleCookingMode disables cooking mode and clears steps but keeps servings`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode() // enable
-        viewModel.onStepChecked(0)
-        viewModel.onServingsChanged(8)
-
-        viewModel.onToggleCookingMode() // disable
-
-        assertFalse(viewModel.isCookingMode.value)
-        assertTrue(viewModel.checkedSteps.value.isEmpty())
-        assertEquals(8, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `servings adjusted on ingredients tab carry over into cooking mode`() = runTest(testDispatcher) {
-        val recipeWithServings = Recipe(id = "4", uid = "user-1", title = "Soup", servings = "4 servings")
-        val (viewModel, _) = makeViewModel(recipes = listOf(recipeWithServings))
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(recipeWithServings)
-        advanceUntilIdle()
-        viewModel.onServingsChanged(6)
-
-        viewModel.onToggleCookingMode()
-
-        assertTrue(viewModel.isCookingMode.value)
-        assertEquals(6, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `servings adjusted outside cooking mode reset when selecting a different recipe`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onServingsChanged(6)
-
-        viewModel.onRecipeSelected(sampleRecipes[1])
-
-        assertNull(viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `onToggleCookingMode initializes currentServings from recipe servings string`() = runTest(testDispatcher) {
-        val recipeWithServings = Recipe(id = "4", uid = "user-1", title = "Soup", servings = "4 servings")
-        val (viewModel, _) = makeViewModel(recipes = listOf(recipeWithServings))
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(recipeWithServings)
-        advanceUntilIdle() // allow displayedRecipe combine flow to emit
-
-        viewModel.onToggleCookingMode()
-
-        assertEquals(4, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `onToggleCookingMode clears checkedSteps on activation`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode() // enable
-        viewModel.onStepChecked(1)
-        viewModel.onToggleCookingMode() // disable
-        viewModel.onToggleCookingMode() // re-enable
-
-        assertTrue(viewModel.checkedSteps.value.isEmpty())
-    }
-
-    @Test
-    fun `onStepChecked adds step index to checkedSteps`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-
-        viewModel.onStepChecked(2)
-        viewModel.onStepChecked(4)
-
-        assertTrue(viewModel.checkedSteps.value.containsAll(setOf(2, 4)))
-    }
-
-    @Test
-    fun `onServingsChanged updates currentServings`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-
-        viewModel.onServingsChanged(6)
-
-        assertEquals(6, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `clearSelectedRecipe clears selectedRecipe without resetting cooking mode`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode()
-        viewModel.onStepChecked(1)
+        viewModel.recipeView.onToggleCookingMode(sampleRecipes[0])
+        viewModel.recipeView.onStepChecked(1)
 
         viewModel.clearSelectedRecipe()
+        viewModel.onRecipeSelected(sampleRecipes[0])
 
-        assertNull(viewModel.selectedRecipe.value)
-        assertTrue(viewModel.isCookingMode.value)
-        assertTrue(viewModel.checkedSteps.value.contains(1))
+        assertTrue(viewModel.recipeView.state.value.isCookingMode)
+        assertEquals(setOf(1), viewModel.recipeView.state.value.checkedSteps)
     }
 
     @Test
-    fun `onRecipeSelected resets cooking mode state when selecting a different recipe`() = runTest(testDispatcher) {
+    fun `onRecipeSelected resets the view when selecting a different recipe`() = runTest(testDispatcher) {
         val (viewModel, _) = makeViewModel()
         advanceUntilIdle()
         viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode()
-        viewModel.onStepChecked(0)
-        viewModel.onServingsChanged(8)
+        viewModel.recipeView.onToggleCookingMode(sampleRecipes[0])
 
         viewModel.onRecipeSelected(sampleRecipes[1])
 
-        assertFalse(viewModel.isCookingMode.value)
-        assertTrue(viewModel.checkedSteps.value.isEmpty())
-        assertNull(viewModel.currentServings.value)
+        assertEquals(RecipeViewState(), viewModel.recipeView.state.value)
     }
 
     @Test
-    fun `onStepUnchecked removes step index from checkedSteps`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-
-        viewModel.onStepChecked(2)
-        viewModel.onStepChecked(3)
-        viewModel.onStepUnchecked(2)
-
-        assertFalse(viewModel.checkedSteps.value.contains(2))
-        assertTrue(viewModel.checkedSteps.value.contains(3))
-    }
-
-    @Test
-    fun `onServingsChanged caps at MAX_SERVINGS`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-
-        viewModel.onServingsChanged(CollectionViewModel.MAX_SERVINGS + 10)
-
-        assertEquals(CollectionViewModel.MAX_SERVINGS, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `onServingsChanged floors at 1`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-
-        viewModel.onServingsChanged(0)
-
-        assertEquals(1, viewModel.currentServings.value)
-    }
-
-    @Test
-    fun `onTabChanged updates showIngredients`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-
-        viewModel.onTabChanged(false)
-        assertFalse(viewModel.showIngredients.value)
-
-        viewModel.onTabChanged(true)
-        assertTrue(viewModel.showIngredients.value)
-    }
-
-    @Test
-    fun `showIngredients resets to true when a different recipe is selected`() = runTest(testDispatcher) {
+    fun `onVariantSelected resets the view but keeps the tab`() = runTest(testDispatcher) {
         val (viewModel, _) = makeViewModel()
         advanceUntilIdle()
         viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onTabChanged(false)
+        viewModel.recipeView.onTabChanged(false)
+        viewModel.recipeView.onServingsChanged(8)
 
-        viewModel.onRecipeSelected(sampleRecipes[1])
+        viewModel.onVariantSelected("variant-1")
 
-        assertTrue(viewModel.showIngredients.value)
-    }
-
-    @Test
-    fun `showIngredients persists when re-selecting the same recipe`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode()
-        viewModel.onTabChanged(false)
-        viewModel.clearSelectedRecipe()
-
-        viewModel.onRecipeSelected(sampleRecipes[0])
-
-        assertFalse(viewModel.showIngredients.value)
-    }
-
-    @Test
-    fun `onRecipeSelected preserves cooking mode state when re-selecting the same recipe`() = runTest(testDispatcher) {
-        val (viewModel, _) = makeViewModel()
-        advanceUntilIdle()
-        viewModel.onRecipeSelected(sampleRecipes[0])
-        viewModel.onToggleCookingMode()
-        viewModel.onStepChecked(0)
-        viewModel.onServingsChanged(8)
-
-        viewModel.onRecipeSelected(sampleRecipes[0])
-
-        assertTrue(viewModel.isCookingMode.value)
-        assertTrue(viewModel.checkedSteps.value.contains(0))
-        assertEquals(8, viewModel.currentServings.value)
+        assertEquals(RecipeViewState(showIngredients = false), viewModel.recipeView.state.value)
     }
 
     // --- Ownership tests (#54: variant actions are owner-only) ---

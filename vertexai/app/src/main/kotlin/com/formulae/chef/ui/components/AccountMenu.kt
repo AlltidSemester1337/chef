@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -20,7 +21,7 @@ import com.formulae.chef.ui.theme.Terracotta600
 import com.formulae.chef.ui.theme.TextPrimary
 
 /**
- * Overflow ("more") menu for account actions on the Home screen header.
+ * Overflow ("more") menu on the Home screen header: feedback and account actions.
  *
  * Keeps destructive/rare account actions (sign out, delete account) out of the main
  * screen content. "Delete account" is only offered when [onDeleteAccount] is non-null
@@ -28,6 +29,7 @@ import com.formulae.chef.ui.theme.TextPrimary
  */
 @Composable
 fun AccountMenu(
+    onSendFeedback: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: (() -> Unit)?
 ) {
@@ -37,7 +39,7 @@ fun AccountMenu(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = "Account options",
+                contentDescription = "More options",
                 tint = Terracotta600
             )
         }
@@ -45,6 +47,20 @@ fun AccountMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
+            DropdownMenuItem(
+                text = { Text("Send feedback", color = TextPrimary) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Email,
+                        contentDescription = null,
+                        tint = Terracotta600
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onSendFeedback()
+                }
+            )
             DropdownMenuItem(
                 text = { Text("Sign out", color = TextPrimary) },
                 leadingIcon = {

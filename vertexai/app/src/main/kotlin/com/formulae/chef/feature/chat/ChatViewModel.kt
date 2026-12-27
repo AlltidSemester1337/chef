@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import com.formulae.chef.buildRecipeContextText
 import com.formulae.chef.feature.chat.ui.ChatMessage
 import com.formulae.chef.feature.chat.ui.Participant
+import com.formulae.chef.feature.collection.RecipeViewStateHolder
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.Recipes
 import com.formulae.chef.feature.model.UserPreferences
@@ -107,6 +108,8 @@ class ChatViewModel(
 
     private val _selectedRecipeFromChat = MutableStateFlow<Recipe?>(null)
     val selectedRecipeFromChat: StateFlow<Recipe?> = _selectedRecipeFromChat.asStateFlow()
+
+    val recipeView = RecipeViewStateHolder()
 
     private var _currentUser: UserInfo? = null
     private lateinit var _chatHistoryPersistenceImpl: ChatHistoryRepository
@@ -431,6 +434,7 @@ class ChatViewModel(
     }
 
     fun onRecipeSelectedFromChat(recipe: Recipe) {
+        recipeView.onRecipeOpened(recipe)
         _selectedRecipeFromChat.value = recipe
     }
 
