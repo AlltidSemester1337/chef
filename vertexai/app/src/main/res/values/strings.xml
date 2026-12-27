@@ -80,6 +80,7 @@
     <string name="delete_account_done">Your account has been deleted.</string>
     <string name="delete_account_missing_password">Enter your password.</string>
     <string name="delete_account_wrong_password">Wrong password. Nothing was deleted.</string>
+    <string name="delete_account_wrong_password_unconfirmed">Wrong password, or the account is already deleted. To check, sign out and try to sign in.</string>
     <string name="delete_account_offline">No connection. Nothing was deleted.</string>
     <string name="delete_account_password_again">Enter your password again.</string>
     <string name="delete_account_incomplete">The deletion was not finished. Please try again.</string>

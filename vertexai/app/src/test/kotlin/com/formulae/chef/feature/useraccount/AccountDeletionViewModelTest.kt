@@ -176,6 +176,25 @@ class AccountDeletionViewModelTest {
     }
 
     @Test
+    fun `after an unanswered request no message claims that nothing was deleted`() {
+        deletionError = IOException("reset")
+        val viewModel = submit()
+        viewModel.onDismiss()
+
+        fun retry() {
+            viewModel.onPasswordChange("secret-password")
+            viewModel.submit {}
+        }
+        reauthError = FirebaseAuthInvalidCredentialsException("ERROR_INVALID_CREDENTIAL", "invalid")
+        retry()
+        assertStillSignedIn(viewModel, R.string.delete_account_wrong_password_unconfirmed)
+
+        reauthError = FirebaseNetworkException("offline")
+        retry()
+        assertStillSignedIn(viewModel, R.string.delete_account_unconfirmed)
+    }
+
+    @Test
     fun `an account already deleted is signed out`() {
         reauthError = FirebaseAuthInvalidUserException("ERROR_USER_NOT_FOUND", "gone")
 

@@ -40,6 +40,9 @@ class AccountDeletionViewModel(
     private val _uiState = MutableStateFlow(AccountDeletionUiState())
     val uiState: StateFlow<AccountDeletionUiState> = _uiState.asStateFlow()
 
+    // A deletion request got no answer, so the account may be gone. Kept when the dialog closes.
+    private var unconfirmed = false
+
     fun onPasswordChange(password: String) {
         _uiState.update { it.copy(password = password) }
     }
@@ -80,8 +83,14 @@ class AccountDeletionViewModel(
             } else {
                 fail(
                     when (e) {
-                        is FirebaseAuthInvalidCredentialsException -> R.string.delete_account_wrong_password
-                        is FirebaseNetworkException -> R.string.delete_account_offline
+                        // Firebase may answer like this for an account that no longer exists.
+                        is FirebaseAuthInvalidCredentialsException ->
+                            if (unconfirmed) {
+                                R.string.delete_account_wrong_password_unconfirmed
+                            } else {
+                                R.string.delete_account_wrong_password
+                            }
+                        is FirebaseNetworkException -> offlineMessage()
                         is FirebaseTooManyRequestsException -> R.string.too_many_attempts_error
                         else -> R.string.delete_account_failed
                     }
@@ -98,7 +107,7 @@ class AccountDeletionViewModel(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Could not finish pending writes: ${e.javaClass.simpleName}")
-            fail(if (e is IOException) R.string.delete_account_offline else R.string.delete_account_failed)
+            fail(if (e is IOException) offlineMessage() else R.string.delete_account_failed)
             return
         }
         try {
@@ -107,6 +116,7 @@ class AccountDeletionViewModel(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Account deletion failed: ${e.javaClass.simpleName}")
+            if (e is IOException) unconfirmed = true
             fail(
                 when (e) {
                     is BackendException.RecentSignInRequired -> R.string.delete_account_password_again
@@ -120,6 +130,9 @@ class AccountDeletionViewModel(
         }
         finish()
     }
+
+    private fun offlineMessage() =
+        if (unconfirmed) R.string.delete_account_unconfirmed else R.string.delete_account_offline
 
     private fun fail(@StringRes error: Int) {
         _uiState.update { it.copy(password = "", inProgress = false, error = error) }

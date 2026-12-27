@@ -2,6 +2,7 @@ package com.formulae.chef.services.persistence
 
 import android.content.Context
 import com.formulae.chef.feature.useraccount.LocalAccountData
+import com.google.android.gms.tasks.Task
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelChildren
@@ -12,6 +13,15 @@ private const val PREFS = "account"
 private const val CLEAR_CACHE = "clear_firestore_cache"
 private const val PENDING_WRITES_TIMEOUT_MS = 10_000L
 
+/** @throws IOException if [pendingWrites] does not complete in time. */
+internal suspend fun awaitPendingWrites(pendingWrites: Task<Void>, timeoutMs: Long) {
+    // The task's own result is null, so it cannot tell success apart from the timeout.
+    withTimeoutOrNull(timeoutMs) {
+        pendingWrites.await()
+        true
+    } ?: throw IOException("Pending writes did not reach the server")
+}
+
 class FirestoreLocalAccountData(
     private val context: Context,
     private val applicationScope: CoroutineScope
@@ -19,9 +29,7 @@ class FirestoreLocalAccountData(
 
     override suspend fun finishPendingWrites() {
         applicationScope.coroutineContext.cancelChildren()
-        withTimeoutOrNull(PENDING_WRITES_TIMEOUT_MS) {
-            FirebaseInstance.firestore.waitForPendingWrites().await()
-        } ?: throw IOException("Pending writes did not reach the server")
+        awaitPendingWrites(FirebaseInstance.firestore.waitForPendingWrites(), PENDING_WRITES_TIMEOUT_MS)
     }
 
     // Firestore can only clear its cache before it is first used, hence at the next app start.
