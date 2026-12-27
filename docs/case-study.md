@@ -17,9 +17,13 @@ were next, and whatever database they were built against would be expensive to c
 **Options.** Build the backend on the existing database, or move to Cloud Firestore first. For the
 move itself: run both databases side by side, or cut over once.
 
-**Choice.** Firestore first, with a single cut-over. I did not want two databases in parallel, and
-testers had to update to the new version, so no old version needed support. The
-repository interfaces stayed unchanged, so the rest of the app did not notice the swap
+**Choice.** Firestore first, with a single cut-over. Realtime Database is still supported, but it
+sorts or filters on one field per query. I wanted room for more in recipe search: tags, combined
+filters and, later, vector search. Cost did not decide it, since both were expected to stay within
+the free tier at this size. The price was rewriting eight repository classes and moving the data.
+
+I did not want two databases in parallel, and testers had to update to the new version, so no old
+version needed support. The repository interfaces stayed unchanged, so the rest of the app did not notice the swap
 ([chef#87](https://github.com/AlltidSemester1337/chef/pull/87)). The
 [migration script](../firestore-tools/migration/migrate.js) runs dry by default, can be run again
 without creating duplicates and verifies the result. It was rehearsed twice on a real backup in the
@@ -77,12 +81,17 @@ of course: server-side keys from the first version.
 works, but not that a model picks the right tool with the right arguments, or that it leaves
 `save` alone when the user only asked a question.
 
-**Options.** For quality: try it by hand, or write evaluations that run a real model against the
-server.
+**Options.** For sign-in, Firebase Authentication is not an OAuth authorization server, so Claude
+could not use it directly. That left running my own on top of it, an external provider such as Auth0
+or WorkOS, or personal access tokens. For quality: try it by hand, or write evaluations that run a
+real model against the server.
 
 **Choice.** For sign-in, the backend is its own
-[OAuth authorization server](https://github.com/AlltidSemester1337/chef-backend/pull/9), so users
-sign in with their Chef account. For quality,
+[OAuth authorization server](https://github.com/AlltidSemester1337/chef-backend/pull/9). It was the
+most code of the three, but users sign in with the Chef account they already have. An external
+provider meant less code, but one more company handling personal data and accounts matched by email
+address, which is fragile. Personal tokens were the quickest way to start, but would have been
+replaced later. For quality,
 [evaluations](https://github.com/AlltidSemester1337/chef-backend/blob/main/tests/test_tool_evals.py)
 with made-up recipes. They check outcomes (which tools, which arguments, what was saved), not
 wording. They started as a manual run
@@ -105,7 +114,9 @@ the first few cases together with the first tool. The set is also small and sing
 
 ## How I work with an AI agent
 
-Most of the code is written with [Claude Code](https://claude.com/claude-code). The division is:
+I wrote most of the first versions of the app myself. Today
+[Claude Code](https://claude.com/claude-code) writes roughly 90–95% of the code in both repositories.
+The division is:
 
 - **I decide** the scope, the architecture and the trade-offs, such as the backend stack, the
   sign-in design and usage limits. I approve cloud changes, merge pull requests and release.
@@ -113,7 +124,10 @@ Most of the code is written with [Claude Code](https://claude.com/claude-code). 
   opens pull requests. It follows written rules in
   [`CLAUDE.md`](../CLAUDE.md): tests with every change, a backup before any data change, no secrets
   in the repository.
-- **In the backend I also write parts myself**, to learn them: for example MCP tools and evaluation
+- **I review every change.** I read all code at an overview level and run manual acceptance tests.
+  For some changes in sensitive areas (AI integrations, the database, security) I go through every
+  line and run a separate security review with Claude.
+- **In the backend I also write parts myself**, to learn them: mainly MCP tools and evaluation
   cases, which the agent then reviews
   ([working agreement](https://github.com/AlltidSemester1337/chef-backend/blob/main/CLAUDE.md#working-agreements)).
   The database migration in decision 1 was written by the agent.
