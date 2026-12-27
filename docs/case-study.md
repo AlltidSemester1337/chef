@@ -3,7 +3,7 @@
 Chef is a recipe app with an AI assistant: an Android app (Kotlin, Jetpack Compose, Firebase), a
 [backend](https://github.com/AlltidSemester1337/chef-backend) (FastAPI on Cloud Run) and an MCP
 server that lets Claude search and save recipes. I do all the engineering and operations; Amanda
-Norell is the product designer. It has a handful of testers on Google Play's internal testing
+Enberg is the product designer. It has a handful of testers on Google Play's internal testing
 track, so nothing here has been proven at scale.
 
 The [README](../README.md) describes what exists. This page covers three decisions: the options,
