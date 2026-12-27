@@ -6,8 +6,8 @@ Email **humlekottekonsult@gmail.com** with "Security" in the subject. Describe w
 to reproduce it and which version you used. Please do not open a public issue, and do not access
 other people's data while testing.
 
-Chef is a private, one-person project with a small beta, so there is no bug bounty and no
-guaranteed response time.
+Chef is a small private project in beta, so there is no bug bounty and no guaranteed response
+time.
 
 ## Scope
 
