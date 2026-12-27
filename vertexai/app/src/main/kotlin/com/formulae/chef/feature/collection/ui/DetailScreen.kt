@@ -88,7 +88,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.rememberAsyncImagePainter
 import com.formulae.chef.BuildConfig
 import com.formulae.chef.R
-import com.formulae.chef.feature.collection.CollectionViewModel
+import com.formulae.chef.feature.collection.RecipeViewStateHolder
 import com.formulae.chef.feature.collection.parseTips
 import com.formulae.chef.feature.model.Difficulty
 import com.formulae.chef.feature.model.Ingredient
@@ -118,42 +118,35 @@ import com.formulae.chef.ui.theme.TextSecondary
 internal fun DetailRoute(
     recipe: Recipe,
     onBack: () -> Unit,
-    isCookingMode: Boolean = false,
-    showIngredients: Boolean = true,
-    checkedSteps: Set<Int> = emptySet(),
-    currentServings: Int? = null,
+    recipeView: RecipeViewStateHolder,
     listNames: List<String> = emptyList(),
     variants: List<RecipeVariant> = emptyList(),
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
-    onToggleCookingMode: () -> Unit = {},
-    onTabChanged: (Boolean) -> Unit = {},
-    onStepChecked: (Int) -> Unit = {},
-    onStepUnchecked: (Int) -> Unit = {},
-    onServingsChanged: (Int) -> Unit = {},
-    onVariantSelected: (String?) -> Unit = {},
-    onPinVariant: (String?) -> Unit = {},
-    onDeleteVariant: (String) -> Unit = {},
+    onVariantSelected: (String?) -> Unit,
+    onPinVariant: (String?) -> Unit,
+    onDeleteVariant: (String) -> Unit,
     onStartCreateVariant: (() -> Unit)? = null,
-    onNavigateToChat: () -> Unit = {}
+    onNavigateToChat: () -> Unit
 ) {
     BackHandler { onBack() }
+    val viewState by recipeView.state.collectAsState()
     CreateDetailScreen(
         recipe = recipe,
         onBack = onBack,
-        isCookingMode = isCookingMode,
-        showIngredients = showIngredients,
-        checkedSteps = checkedSteps,
-        currentServings = currentServings,
+        isCookingMode = viewState.isCookingMode,
+        showIngredients = viewState.showIngredients,
+        checkedSteps = viewState.checkedSteps,
+        currentServings = viewState.currentServings,
         listNames = listNames,
         variants = variants,
         selectedVariantId = selectedVariantId,
         isOwner = isOwner,
-        onToggleCookingMode = onToggleCookingMode,
-        onTabChanged = onTabChanged,
-        onStepChecked = onStepChecked,
-        onStepUnchecked = onStepUnchecked,
-        onServingsChanged = onServingsChanged,
+        onToggleCookingMode = { recipeView.onToggleCookingMode(recipe) },
+        onTabChanged = recipeView::onTabChanged,
+        onStepChecked = recipeView::onStepChecked,
+        onStepUnchecked = recipeView::onStepUnchecked,
+        onServingsChanged = recipeView::onServingsChanged,
         onVariantSelected = onVariantSelected,
         onPinVariant = onPinVariant,
         onDeleteVariant = onDeleteVariant,
@@ -179,11 +172,11 @@ private fun CreateDetailScreen(
     onStepChecked: (Int) -> Unit,
     onStepUnchecked: (Int) -> Unit,
     onServingsChanged: (Int) -> Unit,
-    onVariantSelected: (String?) -> Unit = {},
-    onPinVariant: (String?) -> Unit = {},
-    onDeleteVariant: (String) -> Unit = {},
+    onVariantSelected: (String?) -> Unit,
+    onPinVariant: (String?) -> Unit,
+    onDeleteVariant: (String) -> Unit,
     onStartCreateVariant: (() -> Unit)? = null,
-    onNavigateToChat: () -> Unit = {}
+    onNavigateToChat: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     val hasImage = recipe.imageUrl?.isNotEmpty() ?: false
@@ -347,7 +340,7 @@ private fun CreateDetailScreen(
                 if (showIngredients && displayServings != null) {
                     ServingsStepper(
                         servings = displayServings,
-                        maxServings = CollectionViewModel.MAX_SERVINGS,
+                        maxServings = RecipeViewStateHolder.MAX_SERVINGS,
                         onServingsChanged = onServingsChanged
                     )
                 }
@@ -675,7 +668,11 @@ fun PreviewCreateDetailScreen() {
         onTabChanged = {},
         onStepChecked = {},
         onStepUnchecked = {},
-        onServingsChanged = {}
+        onServingsChanged = {},
+        onVariantSelected = {},
+        onPinVariant = {},
+        onDeleteVariant = {},
+        onNavigateToChat = {}
     )
 }
 
