@@ -14,6 +14,7 @@ import com.formulae.chef.services.persistence.UserPreferencesRepositoryImpl
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.Locale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,12 +39,19 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val loadJob: Job
+
     init {
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             if (userSessionService.anonymousSession) return@launch
             val user = userSessionService.currentUser.first { it != null } ?: return@launch
             loadOrGenerateResources(user.uid)
         }
+    }
+
+    /** Stops a load in progress, so that its result is not saved. */
+    fun cancelPendingWork() {
+        loadJob.cancel()
     }
 
     // Internal for tests: UserSessionService hands out FirebaseUser, which tests cannot create.

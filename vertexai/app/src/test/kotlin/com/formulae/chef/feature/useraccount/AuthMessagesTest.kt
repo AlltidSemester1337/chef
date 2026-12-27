@@ -88,5 +88,5 @@ private class FakeSession(private val resetError: Exception? = null) : UserSessi
     override suspend fun signInUid(uid: String): FirebaseUser? = null
     override suspend fun createUser(email: String, password: String): FirebaseUser = error("Not used")
     override fun signOut() = Unit
-    override suspend fun deleteUser(uid: String) = Unit
+    override suspend fun reauthenticate(password: String) = Unit
 }

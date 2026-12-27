@@ -11,5 +11,10 @@ interface UserSessionService {
     suspend fun signInUid(uid: String): FirebaseUser?
     suspend fun createUser(email: String, password: String): FirebaseUser
     fun signOut()
-    suspend fun deleteUser(uid: String)
+
+    /**
+     * Confirms the signed-in user's password and mints a new ID token, which the backend requires
+     * for account deletion.
+     */
+    suspend fun reauthenticate(password: String)
 }
