@@ -2,6 +2,7 @@ package com.formulae.chef.feature.chat
 
 import com.formulae.chef.feature.chat.ui.ChatMessage
 import com.formulae.chef.feature.chat.ui.Participant
+import com.formulae.chef.feature.chat.ui.ReplyPhase
 import com.formulae.chef.feature.model.Recipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,118 @@ class ChatUiStateTest {
         assertEquals(2, state.messages.size)
         assertEquals("First", state.messages[0].text)
         assertEquals("Second", state.messages[1].text)
+    }
+
+    @Test
+    fun `sending makes Chef think until there is a reply`() {
+        val state = ChatUiState()
+        assertNull(state.workingPhase)
+
+        state.startReply()
+
+        assertEquals(ReplyPhase.THINKING, state.workingPhase)
+    }
+
+    @Test
+    fun `first reply is shown as pending text while Chef keeps working`() {
+        val state = ChatUiState()
+        val id = state.startReply()
+
+        state.showInterimReply(textReply(id, "Use a sharp knife."))
+
+        assertEquals("Use a sharp knife.", state.messages.single().text)
+        assertTrue(state.messages.single().isPending)
+        assertEquals(ReplyPhase.THINKING, state.workingPhase)
+    }
+
+    @Test
+    fun `recipe shaped text changes the status to preparing`() {
+        val state = ChatUiState()
+        val id = state.startReply()
+
+        state.showInterimReply(textReply(id, RECIPE_TEXT))
+
+        assertEquals(ReplyPhase.PREPARING_RECIPE, state.workingPhase)
+    }
+
+    @Test
+    fun `recipe replaces the interim text in place`() {
+        val state = ChatUiState(listOf(ChatMessage(text = "A stew, please")))
+        val id = state.startReply()
+        state.showInterimReply(textReply(id, RECIPE_TEXT))
+
+        state.finishReply(ChatMessage(id = id, participant = Participant.MODEL, recipes = listOf(Recipe(id = "r1"))))
+
+        assertEquals(2, state.messages.size)
+        assertEquals(id, state.messages[1].id)
+        assertEquals("r1", state.messages[1].recipes.single().id)
+        assertFalse(state.messages[1].isPending)
+        assertNull(state.workingPhase)
+    }
+
+    @Test
+    fun `reply without recipe keeps its text and AI marking`() {
+        val state = ChatUiState()
+        val id = state.startReply()
+        val reply = textReply(id, "Use a sharp knife.")
+        state.showInterimReply(reply)
+
+        state.finishReply(reply)
+
+        assertEquals(listOf(reply), state.messages)
+        assertNull(state.workingPhase)
+    }
+
+    @Test
+    fun `failure before a reply ends the waiting`() {
+        val state = ChatUiState(listOf(ChatMessage(text = "Hi")))
+        val id = state.startReply()
+
+        state.endReply(id)
+
+        assertNull(state.workingPhase)
+        assertEquals(1, state.messages.size)
+    }
+
+    @Test
+    fun `interim text becomes final when the reply is cancelled`() {
+        val state = ChatUiState()
+        val id = state.startReply()
+        state.showInterimReply(textReply(id, "Use a sharp knife."))
+
+        state.endReply(id)
+
+        assertFalse(state.messages.single().isPending)
+        assertNull(state.workingPhase)
+    }
+
+    @Test
+    fun `two overlapping messages keep Chef working until both are done`() {
+        val state = ChatUiState()
+        val first = state.startReply()
+        state.showInterimReply(textReply(first, RECIPE_TEXT))
+        val second = state.startReply()
+        assertEquals(ReplyPhase.THINKING, state.workingPhase)
+
+        state.endReply(second)
+        assertEquals(ReplyPhase.PREPARING_RECIPE, state.workingPhase)
+
+        state.endReply(first)
+        assertNull(state.workingPhase)
+    }
+
+    @Test
+    fun `first of two overlapping replies keeps its place`() {
+        val state = ChatUiState()
+        val first = state.startReply()
+        state.showInterimReply(textReply(first, "First"))
+        state.addMessage(ChatMessage(text = "Another question"))
+        val second = state.startReply()
+
+        state.finishReply(textReply(first, "First"))
+
+        assertEquals(listOf("First", "Another question"), state.messages.map { it.text })
+        assertEquals(listOf(second), state.pendingReplies.map { it.id })
     }
 
     @Test
@@ -268,5 +381,17 @@ class ChatUiStateTest {
         state.updateMessageLiked("nonexistent", isLiked = true)
 
         assertFalse(state.messages[0].isLiked)
+    }
+
+    private fun textReply(id: String, text: String) = ChatMessage(
+        id = id,
+        text = text,
+        participant = Participant.MODEL,
+        aiGenerated = true,
+        aiModel = "test-model"
+    )
+
+    private companion object {
+        const val RECIPE_TEXT = "## Stew\n\nIngredients:\n- 1 onion\n\nInstructions:\n1. Chop it."
     }
 }
