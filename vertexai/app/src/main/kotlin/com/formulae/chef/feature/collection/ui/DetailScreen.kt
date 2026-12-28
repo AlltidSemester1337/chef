@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -410,12 +411,7 @@ private fun CreateDetailScreen(
             }
 
             Text(
-                text = buildAnnotatedString {
-                    append("Got a question or want to change something in this recipe? ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append("Chat with Chef anytime!")
-                    }
-                },
+                text = ChatPrompt,
                 style = AppTypography.bodyMedium.copy(fontStyle = FontStyle.Italic, color = TextPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -569,6 +565,13 @@ private fun TagFlowRow(tags: List<String>) {
                 Text(text = tag, style = AppTypography.bodyMedium.copy(color = TextPrimary))
             }
         }
+    }
+}
+
+private val ChatPrompt: AnnotatedString = buildAnnotatedString {
+    append("Got a question or want to change something in this recipe? ")
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+        append("Chat with Chef anytime!")
     }
 }
 
