@@ -2,15 +2,21 @@
 
 ## Reporting a vulnerability
 
-1. **Preferred: [open a GitHub issue](https://github.com/AlltidSemester1337/chef/issues/new)** with
-   "Security" in the title. Issues are triaged automatically. They are also public, so if the problem
-   could be used against Chef or its users, describe only the affected area and leave out how to
-   exploit it. You will be asked for the details privately.
-2. **Email humlekottekonsult@gmail.com** with "Security" in the subject. Use this for anything
-   sensitive, or if you do not use GitHub. Emails are handled manually.
+GitHub is the preferred channel:
 
-Include which version you used and, by email, how to reproduce the problem. Please do not access
-other people's data while testing.
+- **Sensitive findings**, anything that could be used against Chef or its users: report them
+  privately for the [app](https://github.com/AlltidSemester1337/chef/security/advisories/new) or the
+  [backend](https://github.com/AlltidSemester1337/chef-backend/security/advisories/new). Only the
+  maintainer can see the report.
+- **Other security problems**, such as hardening suggestions:
+  [open an issue](https://github.com/AlltidSemester1337/chef/issues/new) with "Security" in the
+  title. Issues are public and are triaged automatically.
+
+If you do not use GitHub, email **humlekottekonsult@gmail.com** with "Security" in the subject.
+Emails are handled manually.
+
+Describe what you found, how to reproduce it and which version you used. Please do not put details
+of a sensitive finding in a public issue, and do not access other people's data while testing.
 
 Chef is a small private project in beta, so there is no bug bounty and no guaranteed response
 time.
