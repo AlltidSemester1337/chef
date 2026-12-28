@@ -16,7 +16,6 @@
 
 package com.formulae.chef.feature.collection.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,7 +67,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -180,7 +178,6 @@ private fun CreateDetailScreen(
 ) {
     val scrollState = rememberScrollState()
     val hasImage = recipe.imageUrl?.isNotEmpty() ?: false
-    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
     val ttsService = remember { ChefBackendClient(BuildConfig.chefBackendUrl) }
@@ -234,16 +231,7 @@ private fun CreateDetailScreen(
             HeaderIconButton(
                 icon = Icons.Filled.Share,
                 contentDescription = "Share recipe",
-                onClick = {
-                    clipboardManager.setText(
-                        AnnotatedString("https://humlekotte.nu/chef-web/recipe/?id=${recipe.id}")
-                    )
-                    Toast.makeText(
-                        context,
-                        "Recipe URL copied to clipboard",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
+                onClick = { shareRecipeText(context, buildRecipeShareText(recipe, displayServings)) },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
@@ -423,12 +411,7 @@ private fun CreateDetailScreen(
             }
 
             Text(
-                text = buildAnnotatedString {
-                    append("Got a question or want to change something in this recipe? ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append("Chat with Chef anytime!")
-                    }
-                },
+                text = ChatPrompt,
                 style = AppTypography.bodyMedium.copy(fontStyle = FontStyle.Italic, color = TextPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -582,6 +565,13 @@ private fun TagFlowRow(tags: List<String>) {
                 Text(text = tag, style = AppTypography.bodyMedium.copy(color = TextPrimary))
             }
         }
+    }
+}
+
+private val ChatPrompt: AnnotatedString = buildAnnotatedString {
+    append("Got a question or want to change something in this recipe? ")
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+        append("Chat with Chef anytime!")
     }
 }
 

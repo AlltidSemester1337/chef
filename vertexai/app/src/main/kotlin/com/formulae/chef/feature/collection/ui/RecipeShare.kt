@@ -1,0 +1,71 @@
+package com.formulae.chef.feature.collection.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import android.widget.Toast
+import com.formulae.chef.feature.collection.parseTips
+import com.formulae.chef.feature.model.Recipe
+import com.formulae.chef.feature.model.scaledToServings
+
+/** The reader of a shared text never sees the app's notices about AI, so the text says it. */
+internal const val SHARE_AI_NOTICE = "AI-generated recipe. It may contain mistakes, so use your own judgment."
+
+internal const val SHARE_SIGNATURE = "Shared from Chef"
+
+/**
+ * [recipe] as plain text for other apps, with the quantities scaled to [servings] as on screen.
+ * Holds no link, image or ID.
+ */
+internal fun buildRecipeShareText(recipe: Recipe, servings: Int?): String {
+    val scaled = recipe.scaledToServings(servings)
+    val servingsText = when (servings) {
+        null -> recipe.servings?.trim()?.takeIf { it.isNotEmpty() }
+        1 -> "1 serving"
+        else -> "$servings servings"
+    }
+    val header = listOfNotNull(
+        scaled.title.trim(),
+        servingsText,
+        formatPrepCookTime(scaled.prepTime, scaled.cookingTime)
+    )
+    val ingredients = scaled.ingredients.mapNotNull { ingredient ->
+        listOfNotNull(ingredient.quantity, ingredient.unit, ingredient.name)
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { it.trim() }
+            .takeIf { it.isNotEmpty() }
+            ?.let { "- $it" }
+    }
+    val steps = scaled.instructions
+        .filter { it.isNotBlank() }
+        .mapIndexed { index, step -> "${index + 1}. ${step.trim()}" }
+    val tips = scaled.tipsAndTricks?.let { parseTips(it) }.orEmpty().map { "- $it" }
+    val footer = listOfNotNull(SHARE_AI_NOTICE.takeIf { scaled.aiGenerated == true }, SHARE_SIGNATURE)
+
+    return listOf(
+        header,
+        section("Ingredients", ingredients),
+        section("Instructions", steps),
+        section("Tips", tips),
+        footer
+    )
+        .filter { it.isNotEmpty() }
+        .joinToString("\n\n") { it.joinToString("\n") }
+}
+
+private fun section(heading: String, lines: List<String>): List<String> =
+    if (lines.isEmpty()) emptyList() else listOf(heading) + lines
+
+/** Opens Android's share sheet with [text]. */
+internal fun shareRecipeText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    try {
+        context.startActivity(Intent.createChooser(send, "Share recipe"))
+    } catch (e: ActivityNotFoundException) {
+        Log.e("RecipeShare", "Nothing to share the recipe with", e)
+        Toast.makeText(context, "No app available to share with.", Toast.LENGTH_SHORT).show()
+    }
+}
