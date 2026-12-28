@@ -1,6 +1,6 @@
 # Chef — Privacy Policy
 
-**Effective date:** 2026-12-24
+**Effective date:** 2026-12-28
 
 Chef ("the app", "we", "us") is a cooking-assistant Android app. It is operated and maintained by Karl Enberg, a private individual in Sweden, who is the data controller. This policy explains what data Chef collects, why, who processes it, and how you can have it deleted.
 
@@ -18,16 +18,20 @@ Contact: **humlekottekonsult@gmail.com**
 | **Usage counter** of AI interactions | Each AI request | To enforce the beta usage limit |
 | **App usage and device data** (app interactions, app-instance ID, device model, OS version) | Automatically, via Firebase Analytics | To understand how the app is used and improve it |
 | **Diagnostic traces** of AI requests (type of request, AI model, message count and length, token counts, timing, type of error). They do not contain your messages, Chef's replies or your user ID | Each AI request | To monitor the speed, cost and reliability of the AI features |
+| **Server logs** (IP address, time, requested address, app or browser version) | When the app contacts our server, or when you open one of our public recipe pages on the web | To keep the service secure and find faults |
 
 **Voice input:** when you use the microphone, your speech is turned into text by your device's built-in Android speech recognition service (for example Google's). Chef receives only the resulting text and never stores audio recordings. The speech service your device provides may process audio under its own privacy policy.
 
 We do **not** collect your location, contacts, photos, or payment information. Chef has no ads.
 
+**Public recipe pages:** we show a few recipes, chosen by us, on web pages that anyone can open without an account. The pages use no cookies and no analytics. Recipes that you save or share in the app are not published there.
+
 ## 2. Third parties that process your data
 
 We use these service providers to run the app. They process data on our behalf, only for the purposes described here:
 
-- **Google Firebase** (Authentication, Cloud Firestore, Storage, Analytics, App Check): account, stored content, and usage analytics. Recipes, chat history and preferences are stored in Cloud Firestore in Stockholm, Sweden (`europe-north2`). The previous Firebase Realtime Database copy was deleted on 2026-10-08 after the move. [Firebase privacy](https://firebase.google.com/support/privacy)
+- **Google Firebase** (Authentication, Cloud Firestore, Storage, Analytics, App Check): account, stored content, and usage analytics. Recipes, chat history and preferences are stored in Cloud Firestore in Stockholm, Sweden (`europe-north2`). Recipe images and videos are stored in Cloud Storage in the same region since 2026-12-28; a copy of the older ones remains in the United States (`us-east1`) until we delete it. The previous Firebase Realtime Database copy was deleted on 2026-10-08 after the move. [Firebase privacy](https://firebase.google.com/support/privacy)
+- **Google Cloud Run and Cloud Logging**: running our server (Stockholm, Sweden) and the public recipe pages (Finland), and storing their server logs. Google does not guarantee that the logs are stored in the EU.
 - **Google Cloud Vertex AI / Imagen**: generating recipe images from recipe descriptions.
 - **Google Cloud Text-to-Speech**: reading Chef's replies aloud. The reply text is sent for synthesis.
 - **Berget.ai**: the large language model that powers chat, recipe extraction and preference detection. Your chat messages are sent to Berget.ai to generate replies. [Berget.ai privacy](https://berget.ai)
@@ -37,7 +41,7 @@ We do **not** sell your personal data or share it for advertising.
 
 ## 3. Storage, security and retention
 
-All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Analytics data is kept according to Firebase Analytics' default retention settings.
+All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Server logs are deleted after 30 days. Analytics data is kept according to Firebase Analytics' default retention settings.
 
 ## 4. Deleting your data
 
