@@ -49,6 +49,10 @@ class CollectionViewModel(
     private val _viewingListId = MutableStateFlow<String?>(null)
     val viewingListId: StateFlow<String?> = _viewingListId.asStateFlow()
 
+    // The open list has its own search, so that a filter left in Collections hides nothing in it.
+    private val _listSearchQuery = MutableStateFlow("")
+    val listSearchQuery: StateFlow<String> = _listSearchQuery.asStateFlow()
+
     private val _variants = MutableStateFlow<List<RecipeVariant>>(emptyList())
     val variants: StateFlow<List<RecipeVariant>> = _variants.asStateFlow()
 
@@ -57,6 +61,9 @@ class CollectionViewModel(
 
     private val _isEditingVariant = MutableStateFlow(false)
     val isEditingVariant: StateFlow<Boolean> = _isEditingVariant.asStateFlow()
+
+    private val _variantSaveFailed = MutableStateFlow(false)
+    val variantSaveFailed: StateFlow<Boolean> = _variantSaveFailed.asStateFlow()
 
     val displayedRecipe: StateFlow<Recipe?> = combine(
         _selectedRecipe,
@@ -279,7 +286,12 @@ class CollectionViewModel(
     }
 
     fun onViewList(listId: String) {
+        _listSearchQuery.value = ""
         _viewingListId.value = listId
+    }
+
+    fun onListSearchQueryChanged(query: String) {
+        _listSearchQuery.value = query
     }
 
     fun onCloseListView() {
@@ -406,11 +418,24 @@ class CollectionViewModel(
             aiModel = recipe.aiModel
         )
         viewModelScope.launch {
-            val newId = variantRepository.saveVariant(recipeId, variant)
+            val newId = try {
+                variantRepository.saveVariant(recipeId, variant)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Edit mode stays open, so that nothing the user typed is lost.
+                Log.e("CollectionViewModel", "Failed to save a variant of $recipeId", e)
+                _variantSaveFailed.value = true
+                return@launch
+            }
             _variants.value = _variants.value + variant.copy(id = newId)
             _selectedVariantId.value = newId
             _isEditingVariant.value = false
         }
+    }
+
+    fun onVariantSaveFailureShown() {
+        _variantSaveFailed.value = false
     }
 
     fun onCancelEditVariant() {
