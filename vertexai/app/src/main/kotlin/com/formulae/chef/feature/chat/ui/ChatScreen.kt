@@ -181,6 +181,7 @@ private fun ChatContent(chatViewModel: ChatViewModel, onClose: () -> Unit) {
         } else {
             ChatList(
                 chatMessages = chatUiState.messages,
+                workingPhase = chatUiState.workingPhase,
                 listState = listState,
                 onStarClicked = chatViewModel::onRecipeStarred,
                 onLikeClicked = chatViewModel::onMessageLiked,
@@ -226,7 +227,8 @@ fun ChatList(
     onRecipeStarredFromGrid: (String, Recipe) -> Unit,
     speakingMessageId: String? = null,
     onSpeakClicked: ((ChatMessage) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    workingPhase: ReplyPhase? = null
 ) {
     LazyColumn(
         reverseLayout = true,
@@ -237,6 +239,15 @@ fun ChatList(
         contentPadding = PaddingValues(vertical = 16.dp),
         modifier = modifier.fillMaxWidth()
     ) {
+        // First in a reversed list, so it sits below the newest message.
+        if (workingPhase != null) {
+            item(key = "chef-working") {
+                ChefWorkingIndicator(
+                    phase = workingPhase,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
         items(chatMessages.reversed(), key = { it.id }) { message ->
             ChatBubbleItem(
                 chatMessage = message,
@@ -330,30 +341,18 @@ fun ChatBubbleItem(
             else -> {
                 // Recipes sent as plain text (restored history, or failed structured extraction)
                 // are shown as a compact, expandable card instead of a long text block (#65).
+                // Interim text is shown in full, so there is something to read while waiting.
                 val recipePreview = remember(chatMessage.text, chatMessage.isPending) {
                     if (chatMessage.isPending) null else parseRecipeText(chatMessage.text)
                 }
                 if (recipePreview != null) {
                     ChatRecipeTextCard(preview = recipePreview, messageId = chatMessage.id)
                 } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    Text(
+                        text = chatMessage.text.sanitizeMarkdown(),
+                        style = AppTypography.bodyLarge.copy(color = TextPrimary),
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (chatMessage.isPending) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .padding(end = 8.dp),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                        Text(
-                            text = chatMessage.text.sanitizeMarkdown(),
-                            style = AppTypography.bodyLarge.copy(color = TextPrimary),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    )
                 }
                 if (!chatMessage.isPending) {
                     Row {

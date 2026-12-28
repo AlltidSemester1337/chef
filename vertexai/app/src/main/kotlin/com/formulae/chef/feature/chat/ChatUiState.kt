@@ -16,15 +16,29 @@
 
 package com.formulae.chef.feature.chat
 
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.toMutableStateList
 import com.formulae.chef.feature.chat.ui.ChatMessage
+import com.formulae.chef.feature.chat.ui.ReplyPhase
 import com.formulae.chef.feature.model.Recipe
+import java.util.UUID
+
+/** A reply Chef is still working on. [id] is also the id of the message that will show it. */
+data class PendingReply(val id: String, val phase: ReplyPhase)
 
 class ChatUiState(
-    messages: List<ChatMessage> = emptyList()
+    messages: List<ChatMessage> = emptyList(),
+    pendingReplies: List<PendingReply> = emptyList()
 ) {
     private val _messages: MutableList<ChatMessage> = messages.toMutableStateList()
     val messages: List<ChatMessage> = _messages
+
+    private val _pendingReplies = mutableStateListOf<PendingReply>().apply { addAll(pendingReplies) }
+    val pendingReplies: List<PendingReply> = _pendingReplies
+
+    /** What Chef is doing for the newest unfinished reply, or null when nothing is pending. */
+    val workingPhase: ReplyPhase?
+        get() = _pendingReplies.lastOrNull()?.phase
 
     fun addMessage(msg: ChatMessage) {
         _messages.add(msg)
@@ -33,6 +47,45 @@ class ChatUiState(
     fun replaceLastPendingMessage() {
         val index = _messages.indexOfLast { it.isPending }
         if (index != -1) {
+            _messages[index] = _messages[index].copy(isPending = false)
+        }
+    }
+
+    /** Marks a new reply as pending and returns its id. */
+    fun startReply(): String {
+        val id = UUID.randomUUID().toString()
+        _pendingReplies.add(PendingReply(id, ReplyPhase.THINKING))
+        return id
+    }
+
+    /**
+     * Shows the reply's text while the recipe details are still being fetched. The message stays
+     * pending, so it has no actions and is not read aloud until [finishReply] or [endReply].
+     */
+    fun showInterimReply(message: ChatMessage) {
+        addMessage(message.copy(isPending = true))
+        val index = _pendingReplies.indexOfFirst { it.id == message.id }
+        if (index != -1 && parseRecipeText(message.text) != null) {
+            _pendingReplies[index] = _pendingReplies[index].copy(phase = ReplyPhase.PREPARING_RECIPE)
+        }
+    }
+
+    /** Puts the final [message] where its interim text is (same id), or appends it. */
+    fun finishReply(message: ChatMessage) {
+        val index = _messages.indexOfFirst { it.id == message.id }
+        if (index != -1) {
+            _messages[index] = message
+        } else {
+            addMessage(message)
+        }
+        endReply(message.id)
+    }
+
+    /** Stops waiting for a reply, whatever the outcome. Interim text that is left becomes final. */
+    fun endReply(replyId: String) {
+        _pendingReplies.removeAll { it.id == replyId }
+        val index = _messages.indexOfFirst { it.id == replyId }
+        if (index != -1 && _messages[index].isPending) {
             _messages[index] = _messages[index].copy(isPending = false)
         }
     }

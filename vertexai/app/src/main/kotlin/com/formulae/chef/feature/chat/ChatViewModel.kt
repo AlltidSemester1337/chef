@@ -230,7 +230,9 @@ class ChatViewModel(
                     aiGenerated = content.aiGenerated,
                     aiModel = content.aiModel
                 )
-            }
+            },
+            // A message sent while the history was loading may still be waiting for its reply.
+            _uiState.value.pendingReplies
         )
     }
 
@@ -240,17 +242,16 @@ class ChatViewModel(
         _uiState.value.addMessage(
             ChatMessage(
                 text = truncatedMessage,
-                participant = Participant.USER,
-                isPending = true
+                participant = Participant.USER
             )
         )
+        val replyId = _uiState.value.startReply()
 
         viewModelScope.launch {
             try {
                 // The backend counts this call against the beta quota.
                 val completion = aiService.complete(AiPurpose.CHAT, _chatHistory.value + newUserContent)
                 val modelResponse = completion.content
-                _uiState.value.replaceLastPendingMessage()
 
                 val newModelContent = Content(
                     role = "model",
@@ -260,54 +261,55 @@ class ChatViewModel(
                 )
                 _chatHistory.value += newUserContent
                 _chatHistory.value += newModelContent
+                val textReply = ChatMessage(
+                    id = replyId,
+                    text = modelResponse,
+                    participant = Participant.MODEL,
+                    aiGenerated = true,
+                    aiModel = completion.model
+                )
+                _uiState.value.showInterimReply(textReply)
                 _chatHistoryPersistenceImpl.saveNewEntries(listOf(newUserContent, newModelContent))
 
                 launch { detectAndSavePreferences(truncatedMessage) }
 
                 val extractedRecipes = try {
                     extractRecipeDetailsFromMessage(modelResponse)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w("ChatViewModel", "Recipe extraction failed, showing plain text", e)
                     emptyList()
                 }
 
                 if (extractedRecipes.isNotEmpty()) {
-                    val messageId = UUID.randomUUID().toString()
-                    _uiState.value.addMessage(
+                    _uiState.value.finishReply(
                         ChatMessage(
-                            id = messageId,
+                            id = replyId,
                             participant = Participant.MODEL,
                             recipes = extractedRecipes
                         )
                     )
-                    launch { generateImagesForMessage(messageId, extractedRecipes) }
+                    launch { generateImagesForMessage(replyId, extractedRecipes) }
                 } else {
-                    _uiState.value.addMessage(
-                        ChatMessage(
-                            text = modelResponse,
-                            participant = Participant.MODEL,
-                            aiGenerated = true,
-                            aiModel = completion.model
-                        )
-                    )
+                    _uiState.value.finishReply(textReply)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackendException.QuotaExceeded) {
-                _uiState.value.replaceLastPendingMessage()
                 _quotaExceeded.value = true
             } catch (e: BackendException.EmailVerificationRequired) {
-                _uiState.value.replaceLastPendingMessage()
                 _emailVerificationRequired.value = true
             } catch (e: Exception) {
                 Log.e("ChatViewModel", "Failed to generate chat response", e)
-                _uiState.value.replaceLastPendingMessage()
                 _uiState.value.addMessage(
                     ChatMessage(
                         text = "Sorry, something went wrong. Please try again.",
                         participant = Participant.ERROR
                     )
                 )
+            } finally {
+                _uiState.value.endReply(replyId)
             }
         }
     }
