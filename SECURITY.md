@@ -2,8 +2,14 @@
 
 ## Reporting a vulnerability
 
-Email **humlekottekonsult@gmail.com** with "Security" in the subject. Describe what you found, how
-to reproduce it and which version you used. Please do not open a public issue, and do not access
+1. **Preferred: [open a GitHub issue](https://github.com/AlltidSemester1337/chef/issues/new)** with
+   "Security" in the title. Issues are triaged automatically. They are also public, so if the problem
+   could be used against Chef or its users, describe only the affected area and leave out how to
+   exploit it. You will be asked for the details privately.
+2. **Email humlekottekonsult@gmail.com** with "Security" in the subject. Use this for anything
+   sensitive, or if you do not use GitHub. Emails are handled manually.
+
+Include which version you used and, by email, how to reproduce the problem. Please do not access
 other people's data while testing.
 
 Chef is a small private project in beta, so there is no bug bounty and no guaranteed response
@@ -17,8 +23,9 @@ version is supported.
 
 ## Security assessments
 
-Two assessments have been made. Both were source code assessments, **not** certified audits or
-penetration tests.
+Two assessments have been made: the first by an independent security consultant, the second with the
+Claude Security plugin for [Claude Code](https://claude.com/claude-code). Both were source code
+assessments, **not** certified audits or penetration tests.
 
 | | Date | Version | Scope |
 |---|---|---|---|
