@@ -50,7 +50,7 @@ The backup is a JSON file with every Firestore document (user data, mode 0600). 
 
 Before you start:
 
-- **chef-backend must know both buckets**, so that account deletion cannot miss an image. It needs `CHEF_STORAGE_LEGACY_BUCKET` (the *other* bucket): a URL in either bucket counts as ours, and deletion removes the object from both. Deploy that change first. Without it, do not let the steps below stretch over more than one sitting, and do step 10's check.
+- **chef-backend must know both buckets**, so that account deletion cannot miss an image. It needs `CHEF_STORAGE_LEGACY_BUCKET` (the *other* bucket): a URL in either bucket counts as ours, and deletion removes the object from both. Deploy that change first. Without it, run steps 6–9 in one sitting: an account deleted between steps 7 and 9 can leave its images in the new bucket.
 - Merge the PR, then run everything from the repository root in one shell.
 
 ```bash
@@ -87,7 +87,7 @@ Check: `gcloud storage buckets describe "gs://$NEW_BUCKET"` shows `EUROPE-NORTH2
 **3. Link it to Firebase**, so that `firebasestorage.googleapis.com` URLs and Storage rules apply ([API](https://firebase.google.com/docs/reference/rest/storage/rest/v1beta/projects.buckets/addFirebase)).
 
 ```bash
-curl -sS -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $PROJECT_ID" -H "Content-Length: 0" "https://firebasestorage.googleapis.com/v1beta/projects/$PROJECT_ID/buckets/$NEW_BUCKET:addFirebase"
+curl -sS -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $PROJECT_ID" -H "Content-Length: 0" "https://firebasestorage.googleapis.com/v1beta/projects/$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")/buckets/${NEW_BUCKET}:addFirebase"
 ```
 
 Check: the reply names the bucket, and it is listed in the Firebase console under Storage.
@@ -133,6 +133,12 @@ curl -s -o /dev/null -w '%{http_code}\n' "https://firebasestorage.googleapis.com
 
 **7. Switch the backend** (and `rotw-job`'s `FIREBASE_STORAGE_BUCKET`, if it is deployed)
 
+First check that nothing was deleted from the old bucket since step 6: `only in target` must be `0` in this dry run. Anything else must be removed from the new bucket by hand.
+
+```bash
+move --copy
+```
+
 ```bash
 gcloud run services update chef-backend --project "$PROJECT_ID" --region "$REGION" --update-env-vars "CHEF_STORAGE_BUCKET=$NEW_BUCKET,CHEF_STORAGE_LEGACY_BUCKET=$OLD_BUCKET"
 ```
@@ -163,7 +169,7 @@ move --verify
 
 Check: `OK`. `broken` references name an object that was already missing. In the app: Home, Community, a recipe with its video, and recipe of the month. A recipe that showed no image before still shows none.
 
-**10. A few days later**, run `move --verify` again. An app that had a recipe open during the rewrite can save the old URL back; if `ready` or `pending` references show up, repeat steps 8 and 9. If account deletion ran during steps 6–9 without the backend change, compare the object names in the two buckets and remove the deleted images from the new one.
+**10. A few days later**, run `move --verify` again. An app that had a recipe open during the rewrite can save the old URL back; if `ready` or `pending` references show up, repeat steps 8 and 9.
 
 ### Going back
 
