@@ -45,7 +45,8 @@ fun ChefNavigationBar(
                         painter = painterResource(
                             if (selected) item.selectedIconRes else item.iconRes
                         ),
-                        contentDescription = item.label,
+                        // The visible label below names the item.
+                        contentDescription = null,
                         tint = if (selected) Color.Unspecified else TextSecondary
                     )
                 },

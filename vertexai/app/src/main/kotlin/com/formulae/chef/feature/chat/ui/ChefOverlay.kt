@@ -1,8 +1,6 @@
 package com.formulae.chef.feature.chat.ui
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -224,17 +221,10 @@ private fun OverlayMessageInput(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .padding(4.dp)
-                .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { onStartRecording() })
-                },
-            contentAlignment = Alignment.Center
-        ) {
+        HoldToSpeakButton(isRecording = isRecording, onStartRecording = onStartRecording) {
             Icon(
                 imageVector = if (isRecording) Icons.Default.MicOff else Icons.Default.Mic,
-                contentDescription = if (isRecording) "Recording…" else "Hold to speak",
+                contentDescription = null,
                 tint = if (isRecording) MaterialTheme.colorScheme.error else Color.Gray
             )
         }

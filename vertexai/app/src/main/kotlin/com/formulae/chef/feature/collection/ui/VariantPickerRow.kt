@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.formulae.chef.feature.model.RecipeVariant
 
@@ -37,6 +39,8 @@ import com.formulae.chef.feature.model.RecipeVariant
  */
 internal fun shouldShowVariantPicker(isOwner: Boolean, hasVariants: Boolean, canCreateVariant: Boolean): Boolean =
     hasVariants || (isOwner && canCreateVariant)
+
+private fun pinState(isPinned: Boolean): String = if (isPinned) "Pinned" else "Not pinned"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,13 +96,16 @@ internal fun VariantPickerRow(
                     },
                     trailingIcon = if (isOwner) {
                         {
-                            IconButton(onClick = {
-                                if (!defaultPinned) onPinVariant(null)
-                                expanded = false
-                            }) {
+                            IconButton(
+                                onClick = {
+                                    if (!defaultPinned) onPinVariant(null)
+                                    expanded = false
+                                },
+                                modifier = Modifier.semantics { stateDescription = pinState(defaultPinned) }
+                            ) {
                                 Icon(
                                     imageVector = if (defaultPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                                    contentDescription = if (defaultPinned) "Default is pinned" else "Pin default",
+                                    contentDescription = "Pin default",
                                     tint = if (defaultPinned) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
@@ -122,21 +129,26 @@ internal fun VariantPickerRow(
                         trailingIcon = if (isOwner) {
                             {
                                 Row {
-                                    IconButton(onClick = {
-                                        if (variant.isPinned) {
-                                            onPinVariant(null)
-                                        } else {
-                                            variant.id?.let { onPinVariant(it) }
+                                    IconButton(
+                                        onClick = {
+                                            if (variant.isPinned) {
+                                                onPinVariant(null)
+                                            } else {
+                                                variant.id?.let { onPinVariant(it) }
+                                            }
+                                            expanded = false
+                                        },
+                                        modifier = Modifier.semantics {
+                                            stateDescription = pinState(variant.isPinned)
                                         }
-                                        expanded = false
-                                    }) {
+                                    ) {
                                         Icon(
                                             imageVector = if (variant.isPinned) {
                                                 Icons.Filled.Star
                                             } else {
                                                 Icons.Outlined.StarOutline
                                             },
-                                            contentDescription = if (variant.isPinned) "Pinned" else "Pin this variant",
+                                            contentDescription = "Pin this variant",
                                             tint = if (variant.isPinned) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {

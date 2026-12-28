@@ -1,6 +1,7 @@
 package com.formulae.chef.ui.components
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,6 +14,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.formulae.chef.ui.theme.BackgroundColor
 import com.formulae.chef.ui.theme.GenerativeAISample
 
@@ -26,9 +29,13 @@ fun ChefTopBar(
 ) {
     TopAppBar(
         title = {
+            val style = MaterialTheme.typography.headlineLarge
+            // The bar has a fixed height, so at large font sizes the title shrinks to fit it.
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLarge
+                style = style.copy(lineHeight = TextUnit.Unspecified),
+                maxLines = 2,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize)
             )
         },
         navigationIcon = { navigationIcon?.invoke() },
