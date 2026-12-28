@@ -1,5 +1,6 @@
 // Security rule tests for ../storage.rules against the Storage emulator (CHE-62).
 // Run: npm test  (starts the emulators via `firebase emulators:exec`)
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -86,5 +87,17 @@ describe('everything else', () => {
     await assertFails(getBytes(ref(storage(ALICE), 'private/x.jpg')));
     await assertFails(uploadBytes(ref(storage(ALICE), `other/${UUID}.jpg`), bytes(10), JPEG));
     await assertFails(uploadBytes(ref(storage(ALICE), `${UUID}.jpg`), bytes(10), JPEG));
+  });
+});
+
+// CHE-97: storage.rules also has to be released to the europe-north2 bucket, which has its own config
+// because the Storage emulator does not accept `bucket` entries in ../firebase.json.
+describe('config for the EU bucket', () => {
+  it('releases the same rules, to the bucket that firestore.rules accepts', () => {
+    const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    const [config, ...others] = JSON.parse(read('firebase.storage-eu.json')).storage;
+    assert.deepEqual(others, []);
+    assert.equal(config.rules, JSON.parse(read('firebase.json')).storage.rules);
+    assert.ok(read('firestore.rules').includes(`|${config.bucket})/recipes/`));
   });
 });

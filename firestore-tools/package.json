@@ -5,7 +5,8 @@
   "scripts": {
     "test": "firebase emulators:exec --only firestore,storage --project demo-chef \"node --test test/\"",
     "test:unit": "node --test test/transform.test.js",
-    "migrate": "node migration/migrate.js"
+    "migrate": "node migration/migrate.js",
+    "move-bucket": "node migration/move-bucket.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
