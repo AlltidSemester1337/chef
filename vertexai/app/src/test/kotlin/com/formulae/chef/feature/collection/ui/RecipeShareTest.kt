@@ -1,0 +1,108 @@
+package com.formulae.chef.feature.collection.ui
+
+import com.formulae.chef.feature.model.Ingredient
+import com.formulae.chef.feature.model.Recipe
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecipeShareTest {
+
+    private val recipe = Recipe(
+        id = "recipe-id",
+        uid = "user-id",
+        title = "Pancakes",
+        summary = "Thin ones",
+        servings = "4 servings",
+        prepTime = "10 minutes",
+        cookingTime = "20 minutes",
+        ingredients = listOf(
+            Ingredient(name = "flour", quantity = "200", unit = "g"),
+            Ingredient(name = "milk", quantity = "1/2", unit = "l"),
+            Ingredient(name = "salt", quantity = "", unit = "")
+        ),
+        instructions = listOf("Whisk.", "Fry."),
+        tipsAndTricks = "- Rest the batter.\n- Use butter.",
+        imageUrl = "https://example.com/image.png"
+    )
+
+    @Test
+    fun `a complete recipe is written out without link, image or IDs`() {
+        val expected = """
+            Pancakes
+            4 servings
+            Prep 10 minutes, cook 20 minutes
+
+            Ingredients
+            - 200 g flour
+            - 1/2 l milk
+            - salt
+
+            Instructions
+            1. Whisk.
+            2. Fry.
+
+            Tips
+            - Rest the batter.
+            - Use butter.
+
+            Shared from Chef
+        """.trimIndent()
+
+        assertEquals(expected, buildRecipeShareText(recipe, servings = 4))
+    }
+
+    @Test
+    fun `missing optional fields leave no empty lines or headings`() {
+        val bare = Recipe(title = "Toast", servings = null, instructions = listOf("Toast the bread."))
+
+        val expected = "Toast\n\nInstructions\n1. Toast the bread.\n\nShared from Chef"
+
+        assertEquals(expected, buildRecipeShareText(bare, servings = null))
+    }
+
+    @Test
+    fun `quantities and servings follow the chosen number of servings`() {
+        val text = buildRecipeShareText(recipe, servings = 8)
+
+        assertTrue(text.contains("\n8 servings\n"))
+        assertTrue(text.contains("- 400 g flour\n- 1 l milk\n"))
+    }
+
+    @Test
+    fun `one serving is singular`() {
+        assertTrue(buildRecipeShareText(recipe, servings = 1).contains("\n1 serving\n"))
+    }
+
+    @Test
+    fun `a servings text without a number is shared as written`() {
+        val text = buildRecipeShareText(recipe.copyOf(servings = "a crowd"), servings = null)
+
+        assertTrue(text.contains("\na crowd\n"))
+    }
+
+    @Test
+    fun `the selected variant is what gets shared`() {
+        // The detail screen passes the variant's text as the recipe it shows.
+        val variant = recipe.copyOf(
+            title = "Vegan pancakes",
+            ingredients = listOf(Ingredient(name = "oat milk", quantity = "5", unit = "dl")),
+            tipsAndTricks = null
+        )
+
+        val text = buildRecipeShareText(variant, servings = 4)
+
+        assertTrue(text.startsWith("Vegan pancakes\n"))
+        assertTrue(text.contains("- 5 dl oat milk"))
+        assertFalse(text.contains("flour"))
+        assertFalse(text.contains("Tips"))
+    }
+
+    @Test
+    fun `an AI-generated recipe says so`() {
+        val text = buildRecipeShareText(recipe.copyOf(aiGenerated = true), servings = 4)
+
+        assertTrue(text.endsWith("$SHARE_AI_NOTICE\nShared from Chef"))
+    }
+}
