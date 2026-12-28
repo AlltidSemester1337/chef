@@ -1,0 +1,8 @@
+{
+  "storage": [
+    {
+      "bucket": "chef-recipe-media-eu",
+      "rules": "storage.rules"
+    }
+  ]
+}

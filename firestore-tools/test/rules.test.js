@@ -49,6 +49,7 @@ beforeEach(() => env.clearFirestore());
 after(() => env.cleanup());
 
 const BUCKET = 'idyllic-bloom-425307-r6.firebasestorage.app';
+const EU_BUCKET = 'chef-recipe-media-eu';
 const UUID = '0b7d8a3e-5c1f-4e2a-9d6b-1f2e3d4c5b6a';
 const IMAGE_URL = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/recipes%2F${UUID}.jpg?alt=media`;
 
@@ -130,6 +131,18 @@ describe('recipes', () => {
 
   describe('create', () => {
     it('allows the app-shaped recipe with own uid', () => assertSucceeds(create(BOB)));
+    // CHE-97: both buckets, in both URL forms, while images move to the EU.
+    for (const [name, bucket] of [['old', BUCKET], ['EU', EU_BUCKET]]) {
+      it(`allows an image in the ${name} bucket in both URL forms`, async () => {
+        await assertSucceeds(create(BOB, {
+          imageUrl: `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/recipes%2F${UUID}.jpg?alt=media`
+        }));
+        await seed('recipes/r1', recipe(ALICE));
+        await assertSucceeds(
+          updateDoc(doc(db(ALICE), 'recipes/r1'), { imageUrl: `https://storage.googleapis.com/${bucket}/recipes/${UUID}.jpg` }));
+      });
+    }
+
     it('allows a recipe without image (generation failed)', () => assertSucceeds(create(BOB, { imageUrl: null })));
     it('allows the plain GCS form of the image URL', () =>
       assertSucceeds(create(BOB, { imageUrl: `https://storage.googleapis.com/${BUCKET}/recipes/${UUID}.jpg` })));
@@ -275,6 +288,13 @@ describe('recipes', () => {
         `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/recipes%2F${UUID}.png?alt=media`,
         `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/recipes%2F..%2F${UUID}.jpg?alt=media`,
         `${IMAGE_URL}&token=abc`,
+        // Look-alikes of the EU bucket, and the same strictness for paths in it.
+        `https://storage.googleapis.com/${EU_BUCKET}-x/recipes/${UUID}.jpg`,
+        `https://storage.googleapis.com/x-${EU_BUCKET}/recipes/${UUID}.jpg`,
+        `https://firebasestorage.googleapis.com/v0/b/${EU_BUCKET}.firebasestorage.app/o/recipes%2F${UUID}.jpg?alt=media`,
+        `https://firebasestorage.googleapis.com/v0/b/${EU_BUCKET}/o/videos%2F${UUID}.jpg?alt=media`,
+        `https://storage.googleapis.com/${EU_BUCKET}/videos/${UUID}.jpg`,
+        `https://storage.googleapis.com/${EU_BUCKET}/recipes/1739388695424/sample_0.jpg`,
         `http://storage.googleapis.com/${BUCKET}/recipes/${UUID}.jpg`,
         `https://storage.googleapis.com/${BUCKET}/recipes/1739388695424/sample_0.jpg`,
         '',

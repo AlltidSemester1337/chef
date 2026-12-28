@@ -99,12 +99,16 @@ service cloud.firestore {
       return d.get('difficulty', null) == null || d.difficulty in ['EASY', 'MEDIUM', 'HARD'];
     }
 
-    // Recipe images live at recipes/{uuid}.jpg in the project's default bucket, whether the app or
-    // the backend uploads them. Both the Firebase download-URL form and the plain GCS form are accepted.
+    // Recipe images live at recipes/{uuid}.jpg, whether the app or the backend uploads them. Both the
+    // Firebase download-URL form and the plain GCS form are accepted, in either of two buckets while
+    // images move to the EU (CHE-97): the project's default bucket and its europe-north2 successor.
+    // Remove the old bucket once no document refers to it.
     function isRecipeImageUrl(url) {
       return url is string && url.matches(
-        '^https://(firebasestorage[.]googleapis[.]com/v0/b/idyllic-bloom-425307-r6[.]firebasestorage[.]app/o/recipes%2F'
-        + '|storage[.]googleapis[.]com/idyllic-bloom-425307-r6[.]firebasestorage[.]app/recipes/)'
+        '^https://(firebasestorage[.]googleapis[.]com/v0/b/'
+        + '(idyllic-bloom-425307-r6[.]firebasestorage[.]app|chef-recipe-media-eu)/o/recipes%2F'
+        + '|storage[.]googleapis[.]com/'
+        + '(idyllic-bloom-425307-r6[.]firebasestorage[.]app|chef-recipe-media-eu)/recipes/)'
         + '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg([?]alt=media)?$');
     }
 
