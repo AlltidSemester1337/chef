@@ -68,21 +68,23 @@ export BACKUP_DIR=$HOME/chef-backups
 move() { node firestore-tools/migration/move-bucket.js --project "$PROJECT_ID" --from "$OLD_BUCKET" --to "$NEW_BUCKET" "$@"; }
 ```
 
-**1. Firestore rules** (accept both buckets; nothing changes for users)
-
-```bash
-firestore-tools/node_modules/.bin/firebase deploy --only firestore:rules --project "$PROJECT_ID"
-```
-
-Check: the deploy succeeds and saving a recipe in the app still works.
-
-**2. Create the bucket** with per-object ACLs, like the old one: public `storage.googleapis.com` URLs and `rotw-job` depend on them.
+**1. Create the bucket** with per-object ACLs, like the old one: public `storage.googleapis.com` URLs and `rotw-job` depend on them.
 
 ```bash
 gcloud storage buckets create "gs://$NEW_BUCKET" --project "$PROJECT_ID" --location "$REGION" --default-storage-class STANDARD --no-uniform-bucket-level-access --no-public-access-prevention --soft-delete-duration 7d
 ```
 
 Check: `gcloud storage buckets describe "gs://$NEW_BUCKET"` shows `EUROPE-NORTH2` and `uniform_bucket_level_access: false`. The old bucket has no CORS, lifecycle or versioning settings to carry over.
+
+**If the name is taken, stop here.** Bucket names are global, and this one is public in this repository. Choose another name and change it in `firestore.rules`, `../firebase.storage-eu.json`, the tests and this runbook before anything is deployed: the rules must never accept URLs in a bucket that is not yours.
+
+**2. Firestore rules** (accept both buckets; nothing changes for users)
+
+```bash
+firestore-tools/node_modules/.bin/firebase deploy --only firestore:rules --project "$PROJECT_ID"
+```
+
+Check: the deploy succeeds and saving a recipe in the app still works.
 
 **3. Link it to Firebase**, so that `firebasestorage.googleapis.com` URLs and Storage rules apply ([API](https://firebase.google.com/docs/reference/rest/storage/rest/v1beta/projects.buckets/addFirebase)).
 
