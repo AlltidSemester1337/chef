@@ -2,6 +2,7 @@ package com.formulae.chef.feature.collection
 
 import com.formulae.chef.feature.collection.CollectionViewModel.Companion.COMMUNITY_PAGE_SIZE
 import com.formulae.chef.feature.collection.CollectionViewModel.OlderRecipes
+import com.formulae.chef.feature.collection.ui.recipesInList
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
@@ -10,6 +11,7 @@ import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipePage
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -565,6 +567,37 @@ class CollectionViewModelTest {
     }
 
     @Test
+    fun `a recipe just added to a list is in the opened list`() = runTest(testDispatcher) {
+        val listRepo = FakeRecipeListRepository(
+            listOf(RecipeList(id = "list-1", name = "Weeknight dinners", recipeIds = listOf("1")))
+        )
+        val (viewModel, _) = makeViewModel(listRepo = listRepo)
+        viewModel.setCurrentUser("user-1")
+        advanceUntilIdle()
+
+        viewModel.onAddRecipeToList("2", "list-1")
+        viewModel.onViewList("list-1")
+
+        val list = viewModel.lists.value.single()
+        assertEquals(
+            listOf("1", "2"),
+            recipesInList(list, viewModel.uiState.value.recipes).map { it.id }.sortedBy { it }
+        )
+    }
+
+    @Test
+    fun `a list opens without the search left from the previous one`() = runTest(testDispatcher) {
+        val (viewModel, _) = makeViewModel()
+        viewModel.onViewList("list-1")
+        viewModel.onListSearchQueryChanged("Chicken")
+        viewModel.onCloseListView()
+
+        viewModel.onViewList("list-2")
+
+        assertEquals("", viewModel.listSearchQuery.value)
+    }
+
+    @Test
     fun `onRemoveRecipeFromList updates local state`() = runTest(testDispatcher) {
         val sampleLists =
             listOf(RecipeList(id = "list-1", name = "Work week", recipeIds = listOf("recipe-1", "recipe-2")))
@@ -793,6 +826,40 @@ class CollectionViewModelTest {
     }
 
     @Test
+    fun `a failed save keeps edit mode and reports it`() = runTest(testDispatcher) {
+        val (viewModel, variantRepo) = makeViewModel()
+        viewModel.onRecipeSelected(sampleRecipes[0])
+        viewModel.onStartCreateVariant()
+        advanceUntilIdle()
+
+        variantRepo.saveFailure = IllegalStateException("denied")
+        viewModel.onSaveVariant("New Variant", sampleRecipes[0])
+        advanceUntilIdle()
+
+        assertTrue(viewModel.isEditingVariant.value)
+        assertTrue(viewModel.variantSaveFailed.value)
+        assertTrue(viewModel.variants.value.isEmpty())
+        assertNull(viewModel.selectedVariantId.value)
+
+        viewModel.onVariantSaveFailureShown()
+        assertFalse(viewModel.variantSaveFailed.value)
+    }
+
+    @Test
+    fun `a cancelled save is not reported as a failure`() = runTest(testDispatcher) {
+        val (viewModel, variantRepo) = makeViewModel()
+        viewModel.onRecipeSelected(sampleRecipes[0])
+        viewModel.onStartCreateVariant()
+        advanceUntilIdle()
+
+        variantRepo.saveFailure = CancellationException("left")
+        viewModel.onSaveVariant("New Variant", sampleRecipes[0])
+        advanceUntilIdle()
+
+        assertFalse(viewModel.variantSaveFailed.value)
+    }
+
+    @Test
     fun `a saved variant and its displayed recipe keep the origin of the text`() = runTest(testDispatcher) {
         for (origin in listOf(true to "vendor/some-model", null to null)) {
             val viewModel = CollectionViewModel(
@@ -864,7 +931,10 @@ private class FakeRecipeVariantRepository(
     override suspend fun loadVariantsForRecipe(recipeId: String): List<RecipeVariant> =
         data[recipeId]?.toList() ?: emptyList()
 
+    var saveFailure: Exception? = null
+
     override suspend fun saveVariant(recipeId: String, variant: RecipeVariant): String {
+        saveFailure?.let { throw it }
         val id = if (autoAssignIds) "generated-${idCounter++}" else variant.id ?: ""
         val stored = variant.copy(id = id)
         data.getOrPut(recipeId) { mutableListOf() }.add(stored)

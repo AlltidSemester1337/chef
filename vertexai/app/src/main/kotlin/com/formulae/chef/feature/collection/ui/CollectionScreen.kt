@@ -147,6 +147,8 @@ internal fun CollectionRoute(
     val variants by collectionViewModel.variants.collectAsState()
     val selectedVariantId by collectionViewModel.selectedVariantId.collectAsState()
     val isEditingVariant by collectionViewModel.isEditingVariant.collectAsState()
+    val variantSaveFailed by collectionViewModel.variantSaveFailed.collectAsState()
+    val listSearchQuery by collectionViewModel.listSearchQuery.collectAsState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val currentUser by produceState<UserInfo?>(initialValue = null) {
         if (!userSessionService.anonymousSession) {
@@ -241,6 +243,13 @@ internal fun CollectionRoute(
     var showAskChefQuotaExceeded by remember { mutableStateOf(false) }
     var showAskChefEmailVerificationRequired by remember { mutableStateOf(false) }
 
+    LaunchedEffect(variantSaveFailed) {
+        if (variantSaveFailed) {
+            Toast.makeText(context, "Failed to save variant. Please try again.", Toast.LENGTH_LONG).show()
+            collectionViewModel.onVariantSaveFailureShown()
+        }
+    }
+
     LaunchedEffect(askChefState) {
         when (val s = askChefState) {
             is AskChefVariantViewModel.State.Success -> {
@@ -298,6 +307,8 @@ internal fun CollectionRoute(
                     filteredRecipes = filteredRecipes,
                     lists = lists,
                     viewingListId = viewingListId,
+                    listSearchQuery = listSearchQuery,
+                    onListSearchQueryChanged = collectionViewModel::onListSearchQueryChanged,
                     allRecipes = collectionUiState.recipes,
                     olderRecipes = collectionUiState.olderRecipes,
                     communityListState = communityListState,
@@ -400,6 +411,9 @@ private fun getBrowseRecipeSourceList(
         recipe.uid != currentUser?.uid
     }
 
+internal fun recipesInList(list: RecipeList, allRecipes: List<Recipe>): List<Recipe> =
+    allRecipes.filter { recipe -> recipe.id != null && list.recipeIds.contains(recipe.id) }
+
 /**
  * Orchestrates the internal navigation between the Saved/Community browsing screen, a single
  * list's dedicated "List view" screen, and the full-screen "Add recipe to list" screen -
@@ -415,6 +429,8 @@ private fun CollectionHomeRoute(
     filteredRecipes: List<Recipe>,
     lists: List<RecipeList>,
     viewingListId: String?,
+    listSearchQuery: String,
+    onListSearchQueryChanged: (String) -> Unit,
     allRecipes: List<Recipe>,
     olderRecipes: OlderRecipes,
     communityListState: LazyListState,
@@ -440,14 +456,11 @@ private fun CollectionHomeRoute(
 
     when {
         viewingList != null -> {
-            val recipesInList = allRecipes.filter { recipe ->
-                recipe.id != null && viewingList.recipeIds.contains(recipe.id)
-            }
             ListDetailScreen(
                 list = viewingList,
-                recipes = recipesInList,
-                searchQuery = searchQuery,
-                onSearchQueryChanged = onSearchQueryChanged,
+                recipes = recipesInList(viewingList, allRecipes),
+                searchQuery = listSearchQuery,
+                onSearchQueryChanged = onListSearchQueryChanged,
                 onBack = onCloseListView,
                 onDeleteList = { viewingList.id?.let(onDeleteList) },
                 onRecipeClick = onRecipeClick,
