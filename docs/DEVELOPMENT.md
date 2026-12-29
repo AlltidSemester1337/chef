@@ -15,7 +15,7 @@ These files are **gitignored** and must be obtained from the maintainer before b
 
 | File | Purpose |
 |------|---------|
-| `local.properties` | Must contain `chefBackendUrl`: the base URL of chef-backend, which serves AI text completions, recipe images, cooking resources and text-to-speech (the app holds no AI or TTS API keys). Optional, for Play releases: `releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`, `releaseKeyPassword` (upload-key signing, see [Release build](#release-build)). |
+| `local.properties` | Must contain `chefBackendUrl`: the base URL of chef-backend, which serves AI text completions, recipe images, cooking resources and text-to-speech (the app holds no AI or TTS API keys). Optional: `chefWebUrl`, the base URL of the web pages that show recipes; when set, a community recipe is shared as a short text with a link instead of the whole recipe. Optional, for Play releases: `releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`, `releaseKeyPassword` (upload-key signing, see [Release build](#release-build)). |
 | `vertexai/app/google-services.json` | Firebase project configuration. For builds that don't talk to Firebase (like CI), copy `mock-google-services.json` instead. |
 
 > **Never put credentials or data exports in `src/*/assets/`.** Assets are shipped verbatim in the APK/AAB and anyone with the app can read them. The `verifyAssets` task (runs before every build) fails if anything is there. The app ships no assets, and system prompts live on the backend. DB exports belong outside the repository entirely (e.g. `~/chef-backups/`).

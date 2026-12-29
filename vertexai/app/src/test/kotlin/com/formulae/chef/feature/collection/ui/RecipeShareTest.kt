@@ -28,7 +28,7 @@ class RecipeShareTest {
     )
 
     @Test
-    fun `a complete recipe is written out without link, image or IDs`() {
+    fun `a complete recipe is written out without image or IDs`() {
         val expected = """
             Pancakes
             4 servings
@@ -104,5 +104,64 @@ class RecipeShareTest {
         val text = buildRecipeShareText(recipe.copyOf(aiGenerated = true), servings = 4)
 
         assertTrue(text.endsWith("$SHARE_AI_NOTICE\nShared from Chef"))
+    }
+
+    private val shared = recipe.copyOf(isFavourite = true)
+
+    private fun linkedText(recipe: Recipe, webBaseUrl: String = "https://chef.example", isVariant: Boolean = false) =
+        buildRecipeShareText(recipe, servings = 4, webBaseUrl = webBaseUrl, isVariant = isVariant)
+
+    @Test
+    fun `a recipe with a web page is shared as a short text with its link`() {
+        val expected = """
+            🍳 Pancakes
+            Prep 10 minutes, cook 20 minutes
+
+            Get the full recipe on Chef (you may need to sign in):
+            https://chef.example/r/recipe-id
+        """.trimIndent()
+
+        assertEquals(expected, linkedText(shared))
+    }
+
+    @Test
+    fun `the short text has no empty line for a recipe without times`() {
+        val text = linkedText(shared.copyOf(prepTime = null, cookingTime = null))
+
+        assertTrue(text.startsWith("🍳 Pancakes\n\n$SHARE_LINK_INTRO\n"))
+    }
+
+    @Test
+    fun `a trailing slash in the base URL is not doubled`() {
+        assertTrue(linkedText(shared, "https://chef.example/").endsWith("\nhttps://chef.example/r/recipe-id"))
+    }
+
+    @Test
+    fun `no link without a base URL`() {
+        val withoutLink = buildRecipeShareText(shared, servings = 4)
+
+        assertEquals(withoutLink, linkedText(shared, webBaseUrl = ""))
+        assertEquals(withoutLink, linkedText(shared, webBaseUrl = "  "))
+        assertFalse(withoutLink.contains(SHARE_LINK_INTRO))
+    }
+
+    @Test
+    fun `no link for a recipe that is not shared with the community`() {
+        assertEquals(buildRecipeShareText(recipe, servings = 4), linkedText(recipe))
+    }
+
+    @Test
+    fun `no link without a recipe ID`() {
+        listOf(null, "", " ").forEach { id ->
+            assertFalse(linkedText(shared.copyOf(id = id)).contains(SHARE_LINK_INTRO))
+        }
+    }
+
+    @Test
+    fun `no link for a variant, as the web shows the original recipe`() {
+        // A displayed variant carries the ID and sharing of its recipe.
+        val variant = shared.copyOf(title = "Vegan pancakes")
+
+        assertEquals(buildRecipeShareText(variant, servings = 4), linkedText(variant, isVariant = true))
     }
 }

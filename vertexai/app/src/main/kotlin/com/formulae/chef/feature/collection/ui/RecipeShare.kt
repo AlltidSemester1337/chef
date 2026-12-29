@@ -14,11 +14,28 @@ internal const val SHARE_AI_NOTICE = "AI-generated recipe. It may contain mistak
 
 internal const val SHARE_SIGNATURE = "Shared from Chef"
 
+internal const val SHARE_LINK_INTRO = "Get the full recipe on Chef (you may need to sign in):"
+
 /**
- * [recipe] as plain text for other apps, with the quantities scaled to [servings] as on screen.
- * Holds no link, image or ID.
+ * What the share button sends to other apps: a short invitation with a link when the recipe has a
+ * page on the web, otherwise the whole recipe, as a chat is no place for a long text.
  */
-internal fun buildRecipeShareText(recipe: Recipe, servings: Int?): String {
+internal fun buildRecipeShareText(
+    recipe: Recipe,
+    servings: Int?,
+    webBaseUrl: String = "",
+    isVariant: Boolean = false
+): String {
+    val link = recipeWebLink(recipe, webBaseUrl, isVariant) ?: return fullRecipeText(recipe, servings)
+    val teaser = listOfNotNull(
+        "🍳 ${recipe.title.trim()}",
+        formatPrepCookTime(recipe.prepTime, recipe.cookingTime)
+    )
+    return teaser.joinToString("\n") + "\n\n$SHARE_LINK_INTRO\n$link"
+}
+
+/** [recipe] as plain text without image or IDs, with the quantities scaled to [servings] as on screen. */
+private fun fullRecipeText(recipe: Recipe, servings: Int?): String {
     val scaled = recipe.scaledToServings(servings)
     val servingsText = when (servings) {
         null -> recipe.servings?.trim()?.takeIf { it.isNotEmpty() }
@@ -52,6 +69,17 @@ internal fun buildRecipeShareText(recipe: Recipe, servings: Int?): String {
     )
         .filter { it.isNotEmpty() }
         .joinToString("\n\n") { it.joinToString("\n") }
+}
+
+/**
+ * Where [recipe] can be read on the web, or null when there is no page showing what is shared: the
+ * web has only saved recipes that are shared with the community, and never their variants.
+ */
+private fun recipeWebLink(recipe: Recipe, webBaseUrl: String, isVariant: Boolean): String? {
+    val base = webBaseUrl.trim().trimEnd('/')
+    val id = recipe.id
+    if (base.isEmpty() || id.isNullOrBlank() || !recipe.isFavourite || isVariant) return null
+    return "$base/r/$id"
 }
 
 private fun section(heading: String, lines: List<String>): List<String> =
