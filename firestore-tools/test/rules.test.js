@@ -626,3 +626,102 @@ describe('users/{uid}', () => {
     });
   });
 });
+
+describe('profiles/{uid}', () => {
+  const profile = (extra = {}) => ({ displayName: 'Anna', updatedAt: Timestamp.now(), ...extra });
+  const ref = (uid = ALICE, owner = ALICE) => doc(db(uid), `profiles/${owner}`);
+  const seedProfile = () => seed(`profiles/${ALICE}`, profile());
+
+  it('allows the owner to create, update and delete', async () => {
+    await assertSucceeds(setDoc(ref(), profile()));
+    await assertSucceeds(setDoc(ref(), profile({ displayName: 'Anna B' })));
+    await assertSucceeds(deleteDoc(ref()));
+  });
+
+  it('allows any signed-in user to get one profile', async () => {
+    await seedProfile();
+    await assertSucceeds(getDoc(ref(BOB)));
+  });
+
+  it('allows getting a profile that does not exist', () => assertSucceeds(getDoc(ref(BOB))));
+
+  it('denies listing, also the own profile', async () => {
+    await seedProfile();
+    await assertFails(getDocs(collection(db(BOB), 'profiles')));
+    await assertFails(getDocs(query(collection(db(ALICE), 'profiles'), where('displayName', '==', 'Anna'))));
+  });
+
+  it('denies signed-out reads and writes', async () => {
+    await assertFails(setDoc(ref(null), profile()));
+    await seedProfile();
+    await assertFails(getDoc(ref(null)));
+    await assertFails(deleteDoc(ref(null)));
+  });
+
+  it("denies writing another user's profile", async () => {
+    await assertFails(setDoc(ref(BOB), profile()));
+    await seedProfile();
+    await assertFails(setDoc(ref(BOB), profile({ displayName: 'Bob' })));
+    await assertFails(updateDoc(ref(BOB), { displayName: 'Bob' }));
+    await assertFails(deleteDoc(ref(BOB)));
+  });
+
+  it('denies an extra field', () => assertFails(setDoc(ref(), profile({ email: 'a@example.com' }))));
+
+  it('denies a missing field', async () => {
+    await assertFails(setDoc(ref(), { displayName: 'Anna' }));
+    await assertFails(setDoc(ref(), { updatedAt: Timestamp.now() }));
+  });
+
+  it('denies wrong types', async () => {
+    await assertFails(setDoc(ref(), profile({ displayName: 42 })));
+    await assertFails(setDoc(ref(), profile({ displayName: null })));
+    await assertFails(setDoc(ref(), profile({ updatedAt: '2026-01-01T00:00:00Z' })));
+  });
+
+  it('allows names of 2 and 30 characters', async () => {
+    await assertSucceeds(setDoc(ref(), profile({ displayName: 'Bo' })));
+    await assertSucceeds(setDoc(ref(), profile({ displayName: 'a'.repeat(30) })));
+  });
+
+  // As Kotlin's String.length, which the app validates with.
+  it('counts an emoji as two characters', async () => {
+    await assertSucceeds(setDoc(ref(), profile({ displayName: '🍲'.repeat(15) })));
+    await assertFails(setDoc(ref(), profile({ displayName: '🍲'.repeat(16) })));
+  });
+
+  it('denies names that are too short or too long', async () => {
+    for (const displayName of ['', 'a', 'a'.repeat(31)]) {
+      await assertFails(setDoc(ref(), profile({ displayName })));
+    }
+  });
+
+  it('denies line breaks and other control characters', async () => {
+    for (const c of ['\n', '\r', '\t', '\u0000', '\u007f', '\u0085', '\u2028', '\u2029']) {
+      for (const displayName of [`An${c}na`, `${c}Anna`, `Anna${c}`]) {
+        await assertFails(setDoc(ref(), profile({ displayName })));
+      }
+    }
+  });
+
+  it('denies leading and trailing spaces, also non-breaking ones', async () => {
+    for (const displayName of [' Anna', 'Anna ', '\u00a0Anna', 'Anna\u00a0', '  ']) {
+      await assertFails(setDoc(ref(), profile({ displayName })));
+    }
+  });
+
+  it('allows spaces and non-ASCII letters inside the name', () =>
+    assertSucceeds(setDoc(ref(), profile({ displayName: 'Åsa Öberg-Lé' }))));
+
+  it('denies a future updatedAt beyond clock skew', async () => {
+    const inHours = (h) => Timestamp.fromMillis(Date.now() + h * 3600_000);
+    await assertSucceeds(setDoc(ref(), profile({ updatedAt: inHours(1) })));
+    await assertFails(setDoc(ref(), profile({ updatedAt: inHours(48) })));
+  });
+
+  it('denies an update that leaves an invalid document', async () => {
+    await seedProfile();
+    await assertFails(updateDoc(ref(), { displayName: 'a' }));
+    await assertFails(updateDoc(ref(), { bio: 'x' }));
+  });
+});

@@ -87,4 +87,19 @@
     <string name="delete_account_unconfirmed">We couldn\'t confirm that your account was deleted. Check your network and try again.</string>
     <string name="delete_account_failed">Couldn\'t delete your account. Please try again.</string>
     <string name="cancel">Cancel</string>
+    <string name="display_name_title">Display name</string>
+    <string name="display_name_explanation">Optional. Other Chef users see this name on the recipes you share.</string>
+    <string name="display_name_label">Your name</string>
+    <string name="display_name_save">Save</string>
+    <string name="display_name_remove">Remove name</string>
+    <string name="display_name_saved">Your name is saved.</string>
+    <string name="display_name_removed">Your name is removed.</string>
+    <string name="display_name_pending">No answer from the server yet. The change is sent when you are online.</string>
+    <string name="display_name_too_short">Use at least 2 characters.</string>
+    <string name="display_name_too_long">Use at most 30 characters.</string>
+    <string name="display_name_invalid">Line breaks and other control characters can\'t be used.</string>
+    <string name="display_name_load_failed">Couldn\'t read your current name.</string>
+    <string name="display_name_save_failed">Couldn\'t save your name. Please try again.</string>
+    <string name="display_name_remove_failed">Couldn\'t remove your name. Please try again.</string>
+    <string name="shared_by">Shared by %1$s</string>
 </resources>

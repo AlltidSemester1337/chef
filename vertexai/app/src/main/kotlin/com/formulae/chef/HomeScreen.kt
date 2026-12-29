@@ -50,7 +50,9 @@ import com.formulae.chef.feature.model.CookingResource
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeOfTheMonth
 import com.formulae.chef.feature.useraccount.AccountDeletionViewModel
+import com.formulae.chef.feature.useraccount.DisplayNameViewModel
 import com.formulae.chef.feature.useraccount.ui.DeleteAccountDialog
+import com.formulae.chef.feature.useraccount.ui.DisplayNameDialog
 import com.formulae.chef.services.authentication.UserSessionService
 import com.formulae.chef.ui.components.AccountMenu
 import com.formulae.chef.ui.components.BetaQuotaExceededDialog
@@ -160,6 +162,16 @@ private fun HomeScreenContent(
         }
     }
     var showNoEmailApp by remember { mutableStateOf(false) }
+    val displayNameViewModel: DisplayNameViewModel = viewModel(
+        factory = remember { DisplayNameViewModelFactory() }
+    )
+    val displayNameState by displayNameViewModel.uiState.collectAsState()
+    LaunchedEffect(displayNameState.message) {
+        displayNameState.message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            displayNameViewModel.onMessageShown()
+        }
+    }
     val overlayViewModel: OverlayChatViewModel = viewModel(
         factory = remember { OverlayChatViewModelFactory() }
     )
@@ -207,7 +219,8 @@ private fun HomeScreenContent(
                             { showDeleteAccountConfirm = true }
                         } else {
                             null
-                        }
+                        },
+                        onDisplayName = currentUserUid?.let { uid -> { displayNameViewModel.open(uid) } }
                     )
                 }
             }
@@ -357,6 +370,16 @@ private fun HomeScreenContent(
 
         if (showLegalInfo) {
             LegalInfoDialog(onDismiss = { showLegalInfo = false })
+        }
+
+        if (displayNameState.visible) {
+            DisplayNameDialog(
+                state = displayNameState,
+                onInputChange = displayNameViewModel::onInputChange,
+                onSave = displayNameViewModel::save,
+                onRemove = displayNameViewModel::remove,
+                onDismiss = displayNameViewModel::dismiss
+            )
         }
 
         // In progress or failed survives a recreated activity, which resets the local flag.

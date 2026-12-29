@@ -8,6 +8,7 @@ import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
 import com.formulae.chef.feature.model.isOwnedBy
 import com.formulae.chef.services.persistence.PageCursor
+import com.formulae.chef.services.persistence.ProfileRepository
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
@@ -30,7 +31,8 @@ import kotlinx.coroutines.sync.withLock
 class CollectionViewModel(
     private val repository: RecipeRepository,
     private val listRepository: RecipeListRepository,
-    private val variantRepository: RecipeVariantRepository
+    private val variantRepository: RecipeVariantRepository,
+    private val profileRepository: ProfileRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CollectionUiState())
     val uiState: StateFlow<CollectionUiState> = _uiState.asStateFlow()
@@ -52,6 +54,11 @@ class CollectionViewModel(
     // The open list has its own search, so that a filter left in Collections hides nothing in it.
     private val _listSearchQuery = MutableStateFlow("")
     val listSearchQuery: StateFlow<String> = _listSearchQuery.asStateFlow()
+
+    // The open recipe's owner's public name, for "Shared by"; null shows nothing.
+    private val _sharedBy = MutableStateFlow<String?>(null)
+    val sharedBy: StateFlow<String?> = _sharedBy.asStateFlow()
+    private var sharedByJob: Job? = null
 
     private val _variants = MutableStateFlow<List<RecipeVariant>>(emptyList())
     val variants: StateFlow<List<RecipeVariant>> = _variants.asStateFlow()
@@ -303,6 +310,7 @@ class CollectionViewModel(
         _selectedRecipe.value = recipe
         _variants.value = emptyList()
         _selectedVariantId.value = null
+        loadSharedBy(recipe)
 
         recipe.id?.let { recipeId ->
             viewModelScope.launch {
@@ -317,6 +325,20 @@ class CollectionViewModel(
                 }
             }
         }
+    }
+
+    /** One profile read per opened recipe, none for private or orphaned ones. */
+    private fun loadSharedBy(recipe: Recipe) {
+        clearSharedBy()
+        if (!recipe.isFavourite || recipe.uid.isBlank()) return
+        sharedByJob = viewModelScope.launch {
+            _sharedBy.value = loadOrNull("the owner's name") { profileRepository.loadDisplayName(recipe.uid) }
+        }
+    }
+
+    private fun clearSharedBy() {
+        sharedByJob?.cancel()
+        _sharedBy.value = null
     }
 
     /**
@@ -344,6 +366,7 @@ class CollectionViewModel(
             repository.removeRecipeUid(recipeId)
         }
         _selectedRecipe.value = null
+        clearSharedBy()
         ownRecipes = ownRecipes.filter { it.id != recipeId }
         communityRecipes = communityRecipes.filter { it.id != recipeId }
         listedRecipes = listedRecipes.filter { it.id != recipeId }
@@ -353,6 +376,7 @@ class CollectionViewModel(
 
     fun clearSelectedRecipe() {
         _selectedRecipe.value = null
+        clearSharedBy()
         resetVariantState()
     }
 
