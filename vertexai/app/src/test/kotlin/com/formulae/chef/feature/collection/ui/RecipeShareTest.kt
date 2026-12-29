@@ -112,11 +112,23 @@ class RecipeShareTest {
         buildRecipeShareText(recipe, servings = 4, webBaseUrl = webBaseUrl, isVariant = isVariant)
 
     @Test
-    fun `a shared recipe ends with its web link and is otherwise unchanged`() {
-        val expected = buildRecipeShareText(shared, servings = 4) +
-            "\n\n$SHARE_LINK_INTRO\nhttps://chef.example/r/recipe-id"
+    fun `a recipe with a web page is shared as a short text with its link`() {
+        val expected = """
+            🍳 Pancakes
+            Prep 10 minutes, cook 20 minutes
+
+            Get the full recipe on Chef (you may need to sign in):
+            https://chef.example/r/recipe-id
+        """.trimIndent()
 
         assertEquals(expected, linkedText(shared))
+    }
+
+    @Test
+    fun `the short text has no empty line for a recipe without times`() {
+        val text = linkedText(shared.copyOf(prepTime = null, cookingTime = null))
+
+        assertTrue(text.startsWith("🍳 Pancakes\n\n$SHARE_LINK_INTRO\n"))
     }
 
     @Test
