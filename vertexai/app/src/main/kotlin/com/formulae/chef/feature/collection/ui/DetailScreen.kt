@@ -87,6 +87,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.rememberAsyncImagePainter
 import com.formulae.chef.BuildConfig
 import com.formulae.chef.R
+import com.formulae.chef.feature.collection.RecipeLikeState
 import com.formulae.chef.feature.collection.RecipeViewStateHolder
 import com.formulae.chef.feature.collection.parseTips
 import com.formulae.chef.feature.model.Difficulty
@@ -123,6 +124,8 @@ internal fun DetailRoute(
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
     sharedBy: String? = null,
+    likeState: RecipeLikeState? = null,
+    onToggleLike: () -> Unit = {},
     onVariantSelected: (String?) -> Unit,
     onPinVariant: (String?) -> Unit,
     onDeleteVariant: (String) -> Unit,
@@ -143,6 +146,8 @@ internal fun DetailRoute(
         selectedVariantId = selectedVariantId,
         isOwner = isOwner,
         sharedBy = sharedBy,
+        likeState = likeState,
+        onToggleLike = onToggleLike,
         onToggleCookingMode = { recipeView.onToggleCookingMode(recipe) },
         onTabChanged = recipeView::onTabChanged,
         onStepChecked = recipeView::onStepChecked,
@@ -169,6 +174,8 @@ private fun CreateDetailScreen(
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
     sharedBy: String? = null,
+    likeState: RecipeLikeState? = null,
+    onToggleLike: () -> Unit = {},
     onToggleCookingMode: () -> Unit,
     onTabChanged: (Boolean) -> Unit,
     onStepChecked: (Int) -> Unit,
@@ -258,6 +265,8 @@ private fun CreateDetailScreen(
                     style = AppTypography.bodyMedium.copy(color = TextSecondary)
                 )
             }
+
+            likeState?.let { RecipeLikes(state = it, onToggle = onToggleLike) }
 
             val prepCookText = formatPrepCookTime(recipe.prepTime, recipe.cookingTime)
             val difficultyText = formatDifficultyLabel(recipe.difficulty)

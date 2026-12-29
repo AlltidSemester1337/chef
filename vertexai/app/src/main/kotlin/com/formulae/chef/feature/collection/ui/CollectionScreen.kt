@@ -84,6 +84,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.formulae.chef.AskChefVariantViewModelFactory
 import com.formulae.chef.ChefRoutes
 import com.formulae.chef.OverlayChatViewModelFactory
+import com.formulae.chef.R
 import com.formulae.chef.feature.chat.AskChefVariantViewModel
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.chat.ui.ChefOverlay
@@ -147,6 +148,8 @@ internal fun CollectionRoute(
     val variants by collectionViewModel.variants.collectAsState()
     val selectedVariantId by collectionViewModel.selectedVariantId.collectAsState()
     val sharedBy by collectionViewModel.sharedBy.collectAsState()
+    val likeState by collectionViewModel.likes.state.collectAsState()
+    val likeSaveFailed by collectionViewModel.likes.saveFailed.collectAsState()
     val isEditingVariant by collectionViewModel.isEditingVariant.collectAsState()
     val variantSaveFailed by collectionViewModel.variantSaveFailed.collectAsState()
     val listSearchQuery by collectionViewModel.listSearchQuery.collectAsState()
@@ -248,6 +251,13 @@ internal fun CollectionRoute(
         if (variantSaveFailed) {
             Toast.makeText(context, "Failed to save variant. Please try again.", Toast.LENGTH_LONG).show()
             collectionViewModel.onVariantSaveFailureShown()
+        }
+    }
+
+    LaunchedEffect(likeSaveFailed) {
+        if (likeSaveFailed) {
+            Toast.makeText(context, R.string.like_save_failed, Toast.LENGTH_LONG).show()
+            collectionViewModel.likes.onSaveFailureShown()
         }
     }
 
@@ -354,6 +364,8 @@ internal fun CollectionRoute(
                     selectedVariantId = selectedVariantId,
                     isOwner = collectionViewModel.isRecipeOwner,
                     sharedBy = sharedBy,
+                    likeState = likeState,
+                    onToggleLike = collectionViewModel.likes::onToggle,
                     onVariantSelected = collectionViewModel::onVariantSelected,
                     onPinVariant = collectionViewModel::onPinVariant,
                     onDeleteVariant = collectionViewModel::onDeleteVariant,

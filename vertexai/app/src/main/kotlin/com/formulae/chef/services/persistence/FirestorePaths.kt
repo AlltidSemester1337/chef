@@ -15,6 +15,9 @@ internal object FirestorePaths {
     const val LIKED_MESSAGES = "liked_messages"
     const val LISTS = "lists"
 
+    // Both the counters at the root and each user's marks under users/{uid}.
+    const val RECIPE_LIKES = "recipe_likes"
+
     // Single-object user data lives as map fields on users/{uid}.
     const val PREFERENCES = "preferences"
     const val COOKING_RESOURCES = "cooking_resources"

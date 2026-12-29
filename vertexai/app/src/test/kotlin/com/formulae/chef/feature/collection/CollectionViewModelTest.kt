@@ -6,6 +6,7 @@ import com.formulae.chef.feature.collection.ui.recipesInList
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
+import com.formulae.chef.services.persistence.FakeLikeRepository
 import com.formulae.chef.services.persistence.FakeProfileRepository
 import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.RecipeListRepository
@@ -66,7 +67,8 @@ class CollectionViewModelTest {
             FakeRecipeRepository(recipes),
             listRepo,
             variantRepo,
-            FakeProfileRepository()
+            FakeProfileRepository(),
+            FakeLikeRepository()
         ) to variantRepo
     }
 
@@ -78,7 +80,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
 
         advanceUntilIdle()
@@ -95,7 +98,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
 
         viewModel.onCollectionShown()
@@ -112,7 +116,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         viewModel.onCollectionShown()
         advanceUntilIdle()
@@ -167,7 +172,14 @@ class CollectionViewModelTest {
         val lists = FakeRecipeListRepository(
             listOf(RecipeList(id = "l1", name = "Fest", recipeIds = listOf("c1", beyondLimit, "deleted")))
         )
-        val viewModel = CollectionViewModel(repository, lists, FakeRecipeVariantRepository(), FakeProfileRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                lists,
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository(),
+                FakeLikeRepository()
+            )
 
         viewModel.setCurrentUser("user-1")
         advanceUntilIdle()
@@ -185,7 +197,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         viewModel.onCollectionShown()
         advanceUntilIdle()
@@ -205,7 +218,8 @@ class CollectionViewModelTest {
             repository,
             FakeRecipeListRepository(),
             FakeRecipeVariantRepository(),
-            FakeProfileRepository()
+            FakeProfileRepository(),
+            FakeLikeRepository()
         )
 
     @Test
@@ -323,7 +337,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
 
         advanceUntilIdle()
@@ -339,7 +354,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         advanceUntilIdle()
 
@@ -357,7 +373,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         advanceUntilIdle()
 
@@ -405,7 +422,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         advanceUntilIdle()
 
@@ -427,7 +445,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         advanceUntilIdle()
 
@@ -448,7 +467,8 @@ class CollectionViewModelTest {
                 repository,
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         advanceUntilIdle()
 
@@ -887,7 +907,8 @@ class CollectionViewModelTest {
                 FakeRecipeRepository(sampleRecipes),
                 FakeRecipeListRepository(),
                 variantRepo,
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
         viewModel.onRecipeSelected(sampleRecipes[0])
         advanceUntilIdle()
@@ -942,7 +963,8 @@ class CollectionViewModelTest {
                 FakeRecipeRepository(sampleRecipes),
                 FakeRecipeListRepository(),
                 FakeRecipeVariantRepository(autoAssignIds = true),
-                FakeProfileRepository()
+                FakeProfileRepository(),
+                FakeLikeRepository()
             )
             viewModel.onRecipeSelected(sampleRecipes[0])
             advanceUntilIdle()

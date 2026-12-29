@@ -18,6 +18,7 @@ Send an email to **humlekottekonsult@gmail.com** from the address you use with C
 
 - Your sign-in account (email address and credentials)
 - Your display name, chat history, liked messages, recipe lists, detected preferences and saved cooking resources
+- Your recipe likes, which also no longer count towards those recipes' numbers
 - Your usage counters, and access you have given other apps to your recipes
 - Your private recipes, including their variants and images
 

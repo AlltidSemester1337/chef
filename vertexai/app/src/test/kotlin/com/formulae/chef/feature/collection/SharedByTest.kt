@@ -1,6 +1,7 @@
 package com.formulae.chef.feature.collection
 
 import com.formulae.chef.feature.model.Recipe
+import com.formulae.chef.services.persistence.FakeLikeRepository
 import com.formulae.chef.services.persistence.FakeProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +37,8 @@ class SharedByTest {
         FakeRecipeRepository(listOf(annas, bos)),
         FakeRecipeListRepository(),
         FakeRecipeVariantRepository(),
-        profiles
+        profiles,
+        FakeLikeRepository()
     )
 
     private fun TestScope.open(viewModel: CollectionViewModel, recipe: Recipe) {

@@ -7,6 +7,7 @@ import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
 import com.formulae.chef.feature.model.isOwnedBy
+import com.formulae.chef.services.persistence.LikeRepository
 import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.ProfileRepository
 import com.formulae.chef.services.persistence.RecipeListRepository
@@ -32,7 +33,8 @@ class CollectionViewModel(
     private val repository: RecipeRepository,
     private val listRepository: RecipeListRepository,
     private val variantRepository: RecipeVariantRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    likeRepository: LikeRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CollectionUiState())
     val uiState: StateFlow<CollectionUiState> = _uiState.asStateFlow()
@@ -44,6 +46,8 @@ class CollectionViewModel(
     val selectedRecipe: StateFlow<Recipe?> = _selectedRecipe.asStateFlow()
 
     val recipeView = RecipeViewStateHolder()
+
+    val likes = RecipeLikeStateHolder(likeRepository, viewModelScope)
 
     private val _lists = MutableStateFlow<List<RecipeList>>(emptyList())
     val lists: StateFlow<List<RecipeList>> = _lists.asStateFlow()
@@ -241,6 +245,8 @@ class CollectionViewModel(
             listedRecipes = emptyList()
             _lists.value = emptyList()
             publishRecipes()
+            // Which mark is the user's, and whether the recipe is their own.
+            _selectedRecipe.value?.let { likes.onRecipeOpened(uid, it) }
         }
         if (uid == null) return
         viewModelScope.launch {
@@ -311,6 +317,7 @@ class CollectionViewModel(
         _variants.value = emptyList()
         _selectedVariantId.value = null
         loadSharedBy(recipe)
+        likes.onRecipeOpened(currentUid, recipe)
 
         recipe.id?.let { recipeId ->
             viewModelScope.launch {
@@ -367,6 +374,7 @@ class CollectionViewModel(
         }
         _selectedRecipe.value = null
         clearSharedBy()
+        likes.clear()
         ownRecipes = ownRecipes.filter { it.id != recipeId }
         communityRecipes = communityRecipes.filter { it.id != recipeId }
         listedRecipes = listedRecipes.filter { it.id != recipeId }
@@ -377,6 +385,7 @@ class CollectionViewModel(
     fun clearSelectedRecipe() {
         _selectedRecipe.value = null
         clearSharedBy()
+        likes.clear()
         resetVariantState()
     }
 

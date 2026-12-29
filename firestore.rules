@@ -256,6 +256,33 @@ service cloud.firestore {
       allow delete: if isUser(uid);
     }
 
+    // Likes (CHE-101). users/{uid}/recipe_likes/{recipeId} is the user's own mark, private to them, and
+    // recipe_likes/{recipeId}.count is the number of marks, the only part others see. The two are written
+    // together. Each side checks the other with exists/existsAfter/getAfter, which compare the state
+    // before and after the whole request, so that several writes in one batch cannot count twice.
+    match /recipe_likes/{recipeId} {
+      function hadMark() {
+        return exists(/databases/$(database)/documents/users/$(request.auth.uid)/recipe_likes/$(recipeId));
+      }
+      function hasMarkAfter() {
+        return existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/recipe_likes/$(recipeId));
+      }
+      function onlyCount(d) {
+        return d.keys().hasOnly(['count']) && d.count is int;
+      }
+
+      // One counter at a time, for a recipe the caller already knows; nobody can list them.
+      allow get: if signedIn();
+      allow create: if signedIn() && onlyCount(request.resource.data) && request.resource.data.count == 1
+        && !hadMark() && hasMarkAfter();
+      allow update: if signedIn() && onlyCount(request.resource.data)
+        && ((request.resource.data.count == resource.data.count + 1 && !hadMark() && hasMarkAfter())
+          || (request.resource.data.count == resource.data.count - 1 && request.resource.data.count >= 0
+            && hadMark() && !hasMarkAfter()));
+      // The last like may remove the counter instead of writing 0; the app does.
+      allow delete: if signedIn() && resource.data.count == 1 && hadMark() && !hasMarkAfter();
+    }
+
     match /users/{uid} {
       // betaInteractionCount is server-owned: chef-backend increments it with the Admin SDK
       // (which bypasses these rules), so clients may only leave it exactly as it is.
@@ -271,6 +298,40 @@ service cloud.firestore {
         && betaCountUnchanged();
       // Deleting the doc would reset the beta counter.
       allow delete: if false;
+
+      // The like mark (see recipe_likes above). Not part of the generic rule below, which would let it
+      // be written without its counter.
+      match /recipe_likes/{recipeId} {
+        function counter() {
+          return /databases/$(database)/documents/recipe_likes/$(recipeId);
+        }
+        // Shared, and not the caller's own; a recipe without an owner can be liked. get() fails, and so
+        // denies, when the recipe does not exist.
+        function likeable() {
+          let r = get(/databases/$(database)/documents/recipes/$(recipeId)).data;
+          return r.get('isFavourite', false) == true && r.get('uid', null) != request.auth.uid;
+        }
+        function counted() {
+          return existsAfter(counter())
+            && getAfter(counter()).data.count == (exists(counter()) ? get(counter()).data.count + 1 : 1);
+        }
+        // A missing counter means that the recipe was deleted: the mark is then removed alone.
+        function uncounted() {
+          return !exists(counter())
+            || (existsAfter(counter())
+              ? getAfter(counter()).data.count == get(counter()).data.count - 1
+              : get(counter()).data.count == 1);
+        }
+
+        allow read: if isUser(uid);
+        allow create: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && likeable()
+          && counted();
+        // Also for a recipe that is no longer shared.
+        allow delete: if isUser(uid) && uncounted();
+      }
 
       match /{subcollection}/{docId} {
         allow read, write: if isUser(uid)

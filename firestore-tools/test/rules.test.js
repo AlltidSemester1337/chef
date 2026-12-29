@@ -19,11 +19,14 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
+  serverTimestamp,
   setDoc,
   Timestamp,
   startAfter,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from 'firebase/firestore';
 
 const ALICE = 'alice';
@@ -729,5 +732,281 @@ describe('profiles/{uid}', () => {
     await seedProfile();
     await assertFails(updateDoc(ref(), { displayName: 'a' }));
     await assertFails(updateDoc(ref(), { bio: 'x' }));
+  });
+});
+
+describe('recipe likes', () => {
+  const CAROL = 'carol';
+  const mark = (uid, id = 'r1', as = uid) => doc(db(as), `users/${uid}/recipe_likes/${id}`);
+  const counter = (uid, id = 'r1') => doc(db(uid), `recipe_likes/${id}`);
+  const newMark = () => ({ createdAt: serverTimestamp() });
+
+  const read = async (path) => {
+    let data;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      data = (await getDoc(doc(ctx.firestore(), path))).data();
+    });
+    return data;
+  };
+  const countOf = async (id = 'r1') => (await read(`recipe_likes/${id}`))?.count;
+
+  const seedRecipe = (extra = {}, id = 'r1') => seed(`recipes/${id}`, recipe(ALICE, { id, ...extra }));
+  const seedMark = (uid, id = 'r1') =>
+    seed(`users/${uid}/recipe_likes/${id}`, { createdAt: Timestamp.now() });
+  const seedCount = (count, id = 'r1') => seed(`recipe_likes/${id}`, { count });
+  const seedLikedBy = async (...uids) => {
+    for (const uid of uids) await seedMark(uid);
+    await seedCount(uids.length);
+  };
+
+  // A batch on behalf of `uid`, with the writes that `build` adds.
+  const commit = (uid, build) => {
+    const store = db(uid);
+    const batch = writeBatch(store);
+    build(batch, (path) => doc(store, path));
+    return batch.commit();
+  };
+  const like = (uid, count, id = 'r1') =>
+    commit(uid, (batch, ref) => {
+      batch.set(ref(`users/${uid}/recipe_likes/${id}`), newMark());
+      batch.set(ref(`recipe_likes/${id}`), { count });
+    });
+  // count 0 is written; null deletes the counter document.
+  const unlike = (uid, count, id = 'r1') =>
+    commit(uid, (batch, ref) => {
+      batch.delete(ref(`users/${uid}/recipe_likes/${id}`));
+      if (count === null) batch.delete(ref(`recipe_likes/${id}`));
+      else batch.set(ref(`recipe_likes/${id}`), { count });
+    });
+
+  beforeEach(() => seedRecipe());
+
+  it('creates a missing counter with 1 and adds one per user', async () => {
+    await assertSucceeds(like(BOB, 1));
+    await assertSucceeds(like(CAROL, 2));
+    assert.equal(await countOf(), 2);
+  });
+
+  it('allows incrementing with increment()', () =>
+    assertSucceeds(
+      commit(BOB, (batch, ref) => {
+        batch.set(ref(`users/${BOB}/recipe_likes/r1`), newMark());
+        batch.set(ref('recipe_likes/r1'), { count: increment(1) }, { merge: true });
+      })
+    ));
+
+  it('allows liking a recipe without an owner', async () => {
+    const { uid, ...orphan } = recipe(ALICE);
+    await seed('recipes/r1', orphan);
+    await assertSucceeds(like(BOB, 1));
+  });
+
+  it('allows unliking, by writing 0 or deleting the counter', async () => {
+    await seedLikedBy(BOB, CAROL);
+    await assertSucceeds(unlike(BOB, 1));
+    await assertSucceeds(unlike(CAROL, 0));
+    await assertSucceeds(like(CAROL, 1));
+    await assertSucceeds(unlike(CAROL, null));
+    assert.equal(await countOf(), undefined);
+  });
+
+  it('allows unliking after the recipe stopped being shared or was deleted', async () => {
+    await seedLikedBy(BOB, CAROL);
+    await seedRecipe({ isFavourite: false });
+    await assertSucceeds(unlike(BOB, 1));
+    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'recipes/r1')));
+    await assertSucceeds(unlike(CAROL, null));
+  });
+
+  it('allows removing a mark alone when the counter is missing', async () => {
+    await seedMark(BOB);
+    await assertSucceeds(deleteDoc(mark(BOB)));
+  });
+
+  it('denies liking twice', async () => {
+    await assertSucceeds(like(BOB, 1));
+    await assertFails(like(BOB, 2));
+    await assertFails(like(BOB, 1));
+    await assertFails(updateDoc(counter(BOB), { count: 2 }));
+  });
+
+  it('denies a jump of 2, and a new counter that does not start at 1', async () => {
+    await assertFails(like(BOB, 2));
+    await assertFails(like(BOB, 0));
+    await seedCount(3);
+    await assertFails(like(BOB, 5));
+    await assertFails(like(BOB, 3));
+    assert.equal(await countOf(), 3);
+  });
+
+  it('denies counting twice with several writes in one batch', async () => {
+    await seedCount(3);
+    await assertFails(
+      commit(BOB, (batch, ref) => {
+        batch.set(ref(`users/${BOB}/recipe_likes/r1`), newMark());
+        batch.update(ref('recipe_likes/r1'), { count: 4 });
+        batch.update(ref('recipe_likes/r1'), { count: 5 });
+      })
+    );
+    await seedLikedBy(BOB, CAROL);
+    await assertFails(
+      commit(BOB, (batch, ref) => {
+        batch.delete(ref(`users/${BOB}/recipe_likes/r1`));
+        batch.update(ref('recipe_likes/r1'), { count: 1 });
+        batch.update(ref('recipe_likes/r1'), { count: 0 });
+      })
+    );
+    assert.equal(await countOf(), 2);
+  });
+
+  it('denies a count without a mark', async () => {
+    await assertFails(setDoc(counter(BOB), { count: 1 }));
+    await seedCount(3);
+    await assertFails(updateDoc(counter(BOB), { count: 4 }));
+    await assertFails(updateDoc(counter(BOB), { count: 2 }));
+    await assertFails(deleteDoc(counter(BOB)));
+    await seedCount(1);
+    await assertFails(deleteDoc(counter(BOB)));
+    await assertFails(deleteDoc(counter(ALICE)));
+  });
+
+  it('denies a mark without its counter step', async () => {
+    await assertFails(setDoc(mark(BOB), newMark()));
+    await seedCount(3);
+    await assertFails(setDoc(mark(BOB), newMark()));
+    await seedLikedBy(BOB, CAROL);
+    await assertFails(deleteDoc(mark(BOB)));
+  });
+
+  it('denies deleting a counter that others still count on', async () => {
+    await seedLikedBy(BOB, CAROL);
+    await assertFails(unlike(BOB, null));
+  });
+
+  it('denies going below zero', async () => {
+    await seedMark(BOB);
+    await seedCount(0);
+    await assertFails(unlike(BOB, -1));
+    await assertFails(unlike(BOB, null));
+  });
+
+  it('denies unliking what the caller has not liked', async () => {
+    await seedLikedBy(CAROL);
+    await assertFails(unlike(BOB, 0));
+    await assertFails(unlike(BOB, null));
+  });
+
+  it("denies someone else's mark", async () => {
+    await assertFails(
+      commit(BOB, (batch, ref) => {
+        batch.set(ref(`users/${CAROL}/recipe_likes/r1`), newMark());
+        batch.set(ref('recipe_likes/r1'), { count: 1 });
+      })
+    );
+    await seedLikedBy(CAROL);
+    await assertFails(deleteDoc(mark(CAROL, 'r1', BOB)));
+    await assertFails(getDoc(mark(CAROL, 'r1', BOB)));
+    await assertFails(getDocs(collection(db(BOB), `users/${CAROL}/recipe_likes`)));
+  });
+
+  it('allows the owner to read the own mark, present or not', async () => {
+    await assertSucceeds(getDoc(mark(BOB)));
+    await seedMark(BOB);
+    await assertSucceeds(getDoc(mark(BOB)));
+  });
+
+  it('denies changing a mark', async () => {
+    await seedLikedBy(BOB);
+    await assertFails(updateDoc(mark(BOB), { createdAt: serverTimestamp() }));
+  });
+
+  it('denies liking the own recipe', () => assertFails(like(ALICE, 1)));
+
+  it('denies liking an unshared or missing recipe', async () => {
+    await seedRecipe({ isFavourite: false }, 'private');
+    await assertFails(like(BOB, 1, 'private'));
+    await assertFails(like(BOB, 1, 'missing'));
+    // Also with a counter left from the time it was shared.
+    await seedCount(2, 'private');
+    await assertFails(like(BOB, 3, 'private'));
+  });
+
+  it('denies extra fields and wrong types', async () => {
+    const likeWith = (markData, counterData) =>
+      commit(BOB, (batch, ref) => {
+        batch.set(ref(`users/${BOB}/recipe_likes/r1`), markData);
+        batch.set(ref('recipe_likes/r1'), counterData);
+      });
+    await assertFails(likeWith({ ...newMark(), note: 'x' }, { count: 1 }));
+    await assertFails(likeWith({}, { count: 1 }));
+    await assertFails(likeWith({ createdAt: Timestamp.fromMillis(0) }, { count: 1 }));
+    await assertFails(likeWith({ createdAt: '2026-01-01T00:00:00Z' }, { count: 1 }));
+    await assertFails(likeWith(newMark(), { count: 1, by: BOB }));
+    await assertFails(likeWith(newMark(), { count: '1' }));
+  });
+
+  it('denies listing counters', async () => {
+    await seedCount(1);
+    await assertSucceeds(getDoc(counter(BOB)));
+    await assertSucceeds(getDoc(counter(BOB, 'none')));
+    await assertFails(getDocs(collection(db(BOB), 'recipe_likes')));
+    await assertFails(getDocs(query(collection(db(BOB), 'recipe_likes'), limit(1))));
+  });
+
+  it('denies signed-out reads and writes', async () => {
+    await assertFails(like(null, 1));
+    await seedLikedBy(BOB);
+    await assertFails(getDoc(counter(null)));
+    await assertFails(getDoc(mark(BOB, 'r1', null)));
+    await assertFails(deleteDoc(mark(BOB, 'r1', null)));
+  });
+
+  // The app's LikeRepositoryImpl.setLiked, with the web SDK. A transaction that another one overtook
+  // is refused by the rules before the SDK sees the conflict, so a refusal is retried.
+  const setLiked = async (uid, liked, attempts = 10) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await setLikedOnce(uid, liked);
+      } catch (e) {
+        if (e.code !== 'permission-denied' || attempt >= attempts) throw e;
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 100 * attempt));
+      }
+    }
+  };
+  const setLikedOnce = (uid, liked) => {
+    const store = db(uid);
+    const markRef = doc(store, `users/${uid}/recipe_likes/r1`);
+    const countRef = doc(store, 'recipe_likes/r1');
+    return runTransaction(store, async (tx) => {
+      const has = (await tx.get(markRef)).exists();
+      const count = (await tx.get(countRef)).data()?.count;
+      if (has === liked) return;
+      if (liked) {
+        tx.set(markRef, newMark());
+        tx.set(countRef, { count: (count ?? 0) + 1 });
+      } else {
+        tx.delete(markRef);
+        if (count === undefined) return;
+        if (count <= 1) tx.delete(countRef);
+        else tx.set(countRef, { count: count - 1 });
+      }
+    });
+  };
+
+  it('allows the transaction the app runs, also repeated', async () => {
+    await assertSucceeds(setLiked(BOB, true));
+    await assertSucceeds(setLiked(BOB, true));
+    assert.equal(await countOf(), 1);
+    await assertSucceeds(setLiked(BOB, false));
+    await assertSucceeds(setLiked(BOB, false));
+    assert.equal(await countOf(), undefined);
+  });
+
+  it('counts several users liking at the same time', async () => {
+    const users = Array.from({ length: 5 }, (_, i) => `user${i}`);
+    await Promise.all(users.map((uid) => setLiked(uid, true)));
+    assert.equal(await countOf(), 5);
+    await Promise.all(users.map((uid) => setLiked(uid, false)));
+    assert.equal(await countOf(), undefined);
   });
 });

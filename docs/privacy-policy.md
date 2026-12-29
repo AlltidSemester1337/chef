@@ -16,6 +16,7 @@ Contact: **humlekottekonsult@gmail.com**
 | **Recipes, variants and lists** you save | When you save or organise recipes | To show your collection. Saved recipes are part of a shared recipe collection that other Chef users can browse |
 | **Detected cooking preferences** (e.g. "vegetarian, likes spicy food") | Derived automatically from your chats | To personalise suggestions |
 | **Liked messages** | When you like a reply | To remember replies you liked |
+| **Recipe likes** (which shared recipes you have liked, and when) | When you like a recipe | To show how many people like a recipe. Others see only the number, never who liked it |
 | **Usage counter** of AI interactions | Each AI request | To enforce the beta usage limit |
 | **App usage and device data** (app interactions, app-instance ID, device model, OS version) | Automatically, via Firebase Analytics | To understand how the app is used and improve it |
 | **Diagnostic traces** of AI requests (type of request, AI model, message count and length, token counts, timing, type of error). They do not contain your messages, Chef's replies or your user ID | Each AI request | To monitor the speed, cost and reliability of the AI features |
@@ -44,7 +45,7 @@ We do **not** sell your personal data or share it for advertising.
 
 ## 3. Storage, security and retention
 
-All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. A display name is kept until you remove it or delete your account. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Server logs are deleted after 30 days. Analytics data is kept according to Firebase Analytics' default retention settings.
+All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences, lists and recipe likes are kept while your account exists. A like is removed when you undo it. A display name is kept until you remove it or delete your account. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Server logs are deleted after 30 days. Analytics data is kept according to Firebase Analytics' default retention settings.
 
 ## 4. Deleting your data
 
