@@ -118,5 +118,6 @@ class DisplayNameViewModel(private val repository: ProfileRepository) : ViewMode
         DisplayName.Problem.TOO_SHORT -> R.string.display_name_too_short
         DisplayName.Problem.TOO_LONG -> R.string.display_name_too_long
         DisplayName.Problem.INVALID_CHARACTERS -> R.string.display_name_invalid
+        DisplayName.Problem.CONTAINS_AT_SIGN -> R.string.display_name_at_sign
     }
 }

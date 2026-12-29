@@ -237,13 +237,14 @@ service cloud.firestore {
 
     // Optional public display name (CHE-102), shown on the owner's shared recipes.
     match /profiles/{uid} {
-      // No control characters or line or paragraph separators, and no space first or last.
+      // No control characters or line or paragraph separators, no space first or last, and no "@":
+      // an email address must not be shown to others.
       function validProfile(d) {
         return d.keys().hasOnly(['displayName', 'updatedAt'])
           && d.keys().hasAll(['displayName', 'updatedAt'])
           && d.displayName is string
           && d.displayName.size() >= 2 && d.displayName.size() <= 30
-          && d.displayName.matches('^[^\\p{Cc}\\p{Zl}\\p{Zp}\\p{Zs}][^\\p{Cc}\\p{Zl}\\p{Zp}]*$')
+          && d.displayName.matches('^[^@\\p{Cc}\\p{Zl}\\p{Zp}\\p{Zs}][^@\\p{Cc}\\p{Zl}\\p{Zp}]*$')
           && !d.displayName.matches('^.*\\p{Zs}$')
           && d.updatedAt is timestamp
           && notInFuture(d.updatedAt);

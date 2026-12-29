@@ -710,6 +710,12 @@ describe('profiles/{uid}', () => {
     }
   });
 
+  it('denies "@", so that an email address cannot be the name', async () => {
+    for (const displayName of ['anna@example.com', '@anna', 'anna@', 'An@na']) {
+      await assertFails(setDoc(ref(), profile({ displayName })));
+    }
+  });
+
   it('allows spaces and non-ASCII letters inside the name', () =>
     assertSucceeds(setDoc(ref(), profile({ displayName: 'Åsa Öberg-Lé' }))));
 

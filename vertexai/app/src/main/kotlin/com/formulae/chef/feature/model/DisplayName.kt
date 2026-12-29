@@ -5,7 +5,7 @@ object DisplayName {
     const val MIN_LENGTH = 2
     const val MAX_LENGTH = 30
 
-    enum class Problem { TOO_SHORT, TOO_LONG, INVALID_CHARACTERS }
+    enum class Problem { TOO_SHORT, TOO_LONG, INVALID_CHARACTERS, CONTAINS_AT_SIGN }
 
     private val FORBIDDEN_TYPES = setOf(
         Character.CONTROL.toInt(),
@@ -19,6 +19,8 @@ object DisplayName {
     /** Null when [name] can be saved. Length counts UTF-16 units, as the rules do. */
     fun problem(name: String): Problem? = when {
         name.any { Character.getType(it) in FORBIDDEN_TYPES } -> Problem.INVALID_CHARACTERS
+        // An email address must not be shown to others.
+        '@' in name -> Problem.CONTAINS_AT_SIGN
         name.length < MIN_LENGTH -> Problem.TOO_SHORT
         name.length > MAX_LENGTH -> Problem.TOO_LONG
         else -> null

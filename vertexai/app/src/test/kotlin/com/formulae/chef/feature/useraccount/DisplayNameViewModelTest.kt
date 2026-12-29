@@ -86,7 +86,8 @@ class DisplayNameViewModelTest {
         listOf(
             "a" to R.string.display_name_too_short,
             "a".repeat(31) to R.string.display_name_too_long,
-            "An\nna" to R.string.display_name_invalid
+            "An\nna" to R.string.display_name_invalid,
+            "anna@example.com" to R.string.display_name_at_sign
         ).forEach { (input, error) ->
             save(viewModel, input)
             assertEquals(error, viewModel.uiState.value.error)

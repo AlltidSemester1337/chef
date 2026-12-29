@@ -98,6 +98,7 @@
     <string name="display_name_too_short">Use at least 2 characters.</string>
     <string name="display_name_too_long">Use at most 30 characters.</string>
     <string name="display_name_invalid">Line breaks and other control characters can\'t be used.</string>
+    <string name="display_name_at_sign">An email address can\'t be used as a name. Leave out \"@\".</string>
     <string name="display_name_load_failed">Couldn\'t read your current name.</string>
     <string name="display_name_save_failed">Couldn\'t save your name. Please try again.</string>
     <string name="display_name_remove_failed">Couldn\'t remove your name. Please try again.</string>

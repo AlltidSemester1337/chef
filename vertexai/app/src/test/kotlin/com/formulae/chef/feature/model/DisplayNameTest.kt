@@ -35,6 +35,13 @@ class DisplayNameTest {
     }
 
     @Test
+    fun `an email address, or any at sign, is not allowed`() {
+        listOf("anna@example.com", "@anna", "@", "a".repeat(30) + "@example.com").forEach {
+            assertEquals(Problem.CONTAINS_AT_SIGN, DisplayName.problem(it))
+        }
+    }
+
+    @Test
     fun `normalize removes spaces around the name but not inside it`() {
         assertEquals("Anna B", DisplayName.normalize("  Anna B \u00a0"))
         assertEquals("", DisplayName.normalize("   "))
