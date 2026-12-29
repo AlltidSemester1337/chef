@@ -231,7 +231,15 @@ private fun CreateDetailScreen(
             HeaderIconButton(
                 icon = Icons.Filled.Share,
                 contentDescription = "Share recipe",
-                onClick = { shareRecipeText(context, buildRecipeShareText(recipe, displayServings)) },
+                onClick = {
+                    val text = buildRecipeShareText(
+                        recipe = recipe,
+                        servings = displayServings,
+                        webBaseUrl = BuildConfig.chefWebUrl,
+                        isVariant = selectedVariantId != null
+                    )
+                    shareRecipeText(context, text)
+                },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp)

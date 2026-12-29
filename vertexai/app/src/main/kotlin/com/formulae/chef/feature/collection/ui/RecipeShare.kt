@@ -14,11 +14,18 @@ internal const val SHARE_AI_NOTICE = "AI-generated recipe. It may contain mistak
 
 internal const val SHARE_SIGNATURE = "Shared from Chef"
 
+internal const val SHARE_LINK_INTRO = "Open this recipe on the web (you may need a Chef account):"
+
 /**
  * [recipe] as plain text for other apps, with the quantities scaled to [servings] as on screen.
- * Holds no link, image or ID.
+ * Holds no image, and no ID other than the one in the link from [recipeWebLink].
  */
-internal fun buildRecipeShareText(recipe: Recipe, servings: Int?): String {
+internal fun buildRecipeShareText(
+    recipe: Recipe,
+    servings: Int?,
+    webBaseUrl: String = "",
+    isVariant: Boolean = false
+): String {
     val scaled = recipe.scaledToServings(servings)
     val servingsText = when (servings) {
         null -> recipe.servings?.trim()?.takeIf { it.isNotEmpty() }
@@ -43,15 +50,29 @@ internal fun buildRecipeShareText(recipe: Recipe, servings: Int?): String {
     val tips = scaled.tipsAndTricks?.let { parseTips(it) }.orEmpty().map { "- $it" }
     val footer = listOfNotNull(SHARE_AI_NOTICE.takeIf { scaled.aiGenerated == true }, SHARE_SIGNATURE)
 
+    val link = recipeWebLink(recipe, webBaseUrl, isVariant)?.let { listOf(SHARE_LINK_INTRO, it) }.orEmpty()
+
     return listOf(
         header,
         section("Ingredients", ingredients),
         section("Instructions", steps),
         section("Tips", tips),
-        footer
+        footer,
+        link
     )
         .filter { it.isNotEmpty() }
         .joinToString("\n\n") { it.joinToString("\n") }
+}
+
+/**
+ * Where [recipe] can be read on the web, or null when there is no page showing what is shared: the
+ * web has only saved recipes that are shared with the community, and never their variants.
+ */
+private fun recipeWebLink(recipe: Recipe, webBaseUrl: String, isVariant: Boolean): String? {
+    val base = webBaseUrl.trim().trimEnd('/')
+    val id = recipe.id
+    if (base.isEmpty() || id.isNullOrBlank() || !recipe.isFavourite || isVariant) return null
+    return "$base/r/$id"
 }
 
 private fun section(heading: String, lines: List<String>): List<String> =

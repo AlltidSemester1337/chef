@@ -34,6 +34,10 @@ if (localPropertiesFile.exists()) {
 // project-specific, so it lives in local.properties / CI secrets rather than in the repo.
 val chefBackendUrl: String = localProperties.getProperty("chefBackendUrl", "")
 
+// Base URL of the web pages that show recipes, linked from shared recipes. Optional: without it, the
+// shared text has no link.
+val chefWebUrl: String = localProperties.getProperty("chefWebUrl", "")
+
 // Upload-key signing for Play releases. Optional: when any key is missing, release builds are left
 // unsigned so debug builds and CI keep working without the keystore.
 val releaseSigningKeys = listOf("releaseStoreFile", "releaseStorePassword", "releaseKeyAlias", "releaseKeyPassword")
@@ -48,6 +52,11 @@ android {
             "String",
             "chefBackendUrl",
             "\"${chefBackendUrl}\""
+        )
+        buildConfigField(
+            "String",
+            "chefWebUrl",
+            "\"${chefWebUrl}\""
         )
 
         applicationId = "com.formulae.chef"
