@@ -19,7 +19,6 @@ package com.formulae.chef.feature.chat.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -69,16 +70,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.rememberAsyncImagePainter
 import com.formulae.chef.GenerativeViewModelFactory
@@ -355,27 +361,23 @@ fun ChatBubbleItem(
                     )
                 }
                 if (!chatMessage.isPending) {
-                    Row {
+                    // The offset keeps the first icon where it was, inside its 48 dp target.
+                    Row(modifier = Modifier.offset(x = (-6).dp)) {
                         IconButton(
                             onClick = { onLikeClicked(chatMessage) },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.semantics {
+                                stateDescription = if (chatMessage.isLiked) "Liked" else "Not liked"
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ThumbUp,
-                                contentDescription = if (chatMessage.isLiked) {
-                                    "Unlike response"
-                                } else {
-                                    "Like response"
-                                },
+                                contentDescription = "Like response",
                                 tint = if (chatMessage.isLiked) Terracotta600 else TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         if (onSpeakClicked != null && chatMessage.text.isNotBlank()) {
-                            IconButton(
-                                onClick = { onSpeakClicked(chatMessage) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
+                            IconButton(onClick = { onSpeakClicked(chatMessage) }) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = if (isSpeakingThisMessage) {
@@ -399,6 +401,10 @@ fun ChatBubbleItem(
     }
 }
 
+/** Room for the three title lines at large font sizes; 104 dp otherwise. */
+@Composable
+private fun chatRecipeCardHeight(): Dp = with(LocalDensity.current) { maxOf(104.dp, 56.sp.toDp() + 24.dp) }
+
 @Composable
 private fun ChatRecipeCard(
     recipe: Recipe,
@@ -411,10 +417,10 @@ private fun ChatRecipeCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(104.dp)
+            .height(chatRecipeCardHeight())
             .clip(RoundedCornerShape(8.dp))
             .background(Terracotta100)
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = "Open recipe", onClick = onClick)
     ) {
         Box(
             modifier = Modifier
@@ -426,7 +432,7 @@ private fun ChatRecipeCard(
                 recipe.imageUrl != null -> {
                     Image(
                         painter = rememberAsyncImagePainter(recipe.imageUrl),
-                        contentDescription = recipe.title,
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -450,30 +456,33 @@ private fun ChatRecipeCard(
                     )
                 }
             }
+            // A 32 dp button inside a 48 dp touch target.
             Box(
                 modifier = Modifier
-                    .padding(8.dp)
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(BackgroundColor)
+                    .size(48.dp)
                     .align(Alignment.TopStart)
-                    .clickable(onClick = onStarClick),
+                    .toggleable(value = isStarred, role = Role.Switch, onValueChange = { onStarClick() })
+                    .semantics { stateDescription = if (isStarred) "Saved" else "Not saved" },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isStarred) {
-                        Icons.Default.Bookmark
-                    } else {
-                        Icons.Outlined.BookmarkBorder
-                    },
-                    contentDescription = if (isStarred) {
-                        "Remove from collection"
-                    } else {
-                        "Save to collection"
-                    },
-                    tint = Terracotta600,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BackgroundColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isStarred) {
+                            Icons.Default.Bookmark
+                        } else {
+                            Icons.Outlined.BookmarkBorder
+                        },
+                        contentDescription = "Save to collection",
+                        tint = Terracotta600,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -517,26 +526,25 @@ fun MessageInput(
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .padding(start = 2.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(BackgroundColor)
-                    .pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onStartRecording() })
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isRecording) Icons.Default.MicOff else Icons.Default.Mic,
-                    contentDescription = if (isRecording) "Recording…" else "Hold to speak",
-                    tint = if (isRecording) Terracotta600 else TextSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
+            HoldToSpeakButton(isRecording = isRecording, onStartRecording = onStartRecording) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BackgroundColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isRecording) Icons.Default.MicOff else Icons.Default.Mic,
+                        contentDescription = null,
+                        tint = if (isRecording) Terracotta600 else TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -553,7 +561,7 @@ fun MessageInput(
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp)
+                    .padding(start = 2.dp, end = 8.dp)
             )
 
             IconButton(

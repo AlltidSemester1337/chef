@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,6 +72,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -205,7 +208,7 @@ private fun CreateDetailScreen(
             if (hasImage) {
                 Image(
                     painter = rememberAsyncImagePainter(recipe.imageUrl),
-                    contentDescription = "Recipe Image",
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -230,7 +233,7 @@ private fun CreateDetailScreen(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
+                    .padding(2.dp)
             )
             HeaderIconButton(
                 icon = Icons.Filled.Share,
@@ -246,7 +249,7 @@ private fun CreateDetailScreen(
                 },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
+                    .padding(2.dp)
             )
         }
 
@@ -279,7 +282,14 @@ private fun CreateDetailScreen(
                     prepCookText?.let {
                         InfoIconText(icon = Icons.Outlined.Schedule, text = it, modifier = Modifier.weight(1f))
                     }
-                    difficultyText?.let { InfoIconText(icon = Icons.Outlined.BarChart, text = it) }
+                    difficultyText?.let {
+                        // The icon alone says what "Easy" refers to, so screen readers get it in words.
+                        InfoIconText(
+                            icon = Icons.Outlined.BarChart,
+                            text = it,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = "Difficulty: $it" }
+                        )
+                    }
                 }
             }
 
@@ -435,8 +445,9 @@ private fun CreateDetailScreen(
                 style = AppTypography.bodyMedium.copy(fontStyle = FontStyle.Italic, color = TextPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 24.dp)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onNavigateToChat)
+                    .padding(bottom = 24.dp)
             )
         }
     }
@@ -445,6 +456,7 @@ private fun CreateDetailScreen(
 /** Vertical gap between top-level sections on the recipe screen (#53). */
 private val SectionSpacing = 24.dp
 
+/** A 36 dp square button inside a 48 dp touch target. */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,
@@ -452,14 +464,14 @@ private fun HeaderIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(BackgroundColor.copy(alpha = 0.9f)),
-        contentAlignment = Alignment.Center
-    ) {
-        IconButton(onClick = onClick) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(BackgroundColor.copy(alpha = 0.9f)),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
