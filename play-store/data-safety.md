@@ -17,6 +17,7 @@ These answers are derived from the app code as of 4.0.0 (CHE-41). Re-check them 
 | Category → type | Collected | Shared | Optional? | Purposes |
 |---|---|---|---|---|
 | Personal info → **Email address** | Yes | No | Required (to use AI features) | Account management, App functionality |
+| Personal info → **Name** (display name the user chooses, from 4.9.0; other signed-in users see it on shared recipes) | Yes | No | Optional | App functionality |
 | Personal info → **User IDs** (Firebase UID) | Yes | No | Required | Account management, App functionality |
 | Messages → **Other in-app messages** (chat with the AI) | Yes | No | Optional | App functionality, Personalization |
 | App activity → **Other user-generated content** (saved recipes, lists, variants, liked replies) | Yes | No | Optional | App functionality |

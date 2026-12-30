@@ -62,8 +62,8 @@ android {
         applicationId = "com.formulae.chef"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "4.8.0"
+        versionCode = 13
+        versionName = "4.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
