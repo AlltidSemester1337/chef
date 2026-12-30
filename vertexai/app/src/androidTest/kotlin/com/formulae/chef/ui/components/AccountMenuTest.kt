@@ -89,4 +89,22 @@ class AccountMenuTest {
         assertEquals(0, signOutCount)
         composeTestRule.onNodeWithText("Send feedback").assertDoesNotExist()
     }
+
+    @Test
+    fun displayNameItemIsOfferedOnlyWithCallbackAndInvokesIt() {
+        var displayNameCount = 0
+        composeTestRule.setContent {
+            AccountMenu(
+                onSendFeedback = {},
+                onSignOut = {},
+                onDeleteAccount = null,
+                onDisplayName = { displayNameCount++ }
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Display name").performClick()
+
+        assertEquals(1, displayNameCount)
+    }
 }

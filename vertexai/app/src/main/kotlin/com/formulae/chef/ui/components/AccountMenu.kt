@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -25,13 +26,14 @@ import com.formulae.chef.ui.theme.TextPrimary
  *
  * Keeps destructive/rare account actions (sign out, delete account) out of the main
  * screen content. "Delete account" is only offered when [onDeleteAccount] is non-null
- * (i.e. for a signed-in, non-anonymous user).
+ * (i.e. for a signed-in, non-anonymous user), and so is "Display name" with [onDisplayName].
  */
 @Composable
 fun AccountMenu(
     onSendFeedback: () -> Unit,
     onSignOut: () -> Unit,
-    onDeleteAccount: (() -> Unit)?
+    onDeleteAccount: (() -> Unit)?,
+    onDisplayName: (() -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -47,6 +49,22 @@ fun AccountMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
+            if (onDisplayName != null) {
+                DropdownMenuItem(
+                    text = { Text("Display name", color = TextPrimary) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = null,
+                            tint = Terracotta600
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onDisplayName()
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Send feedback", color = TextPrimary) },
                 leadingIcon = {

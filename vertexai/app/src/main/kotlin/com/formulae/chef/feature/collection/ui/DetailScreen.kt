@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -121,6 +122,7 @@ internal fun DetailRoute(
     variants: List<RecipeVariant> = emptyList(),
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
+    sharedBy: String? = null,
     onVariantSelected: (String?) -> Unit,
     onPinVariant: (String?) -> Unit,
     onDeleteVariant: (String) -> Unit,
@@ -140,6 +142,7 @@ internal fun DetailRoute(
         variants = variants,
         selectedVariantId = selectedVariantId,
         isOwner = isOwner,
+        sharedBy = sharedBy,
         onToggleCookingMode = { recipeView.onToggleCookingMode(recipe) },
         onTabChanged = recipeView::onTabChanged,
         onStepChecked = recipeView::onStepChecked,
@@ -165,6 +168,7 @@ private fun CreateDetailScreen(
     variants: List<RecipeVariant> = emptyList(),
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
+    sharedBy: String? = null,
     onToggleCookingMode: () -> Unit,
     onTabChanged: (Boolean) -> Unit,
     onStepChecked: (Int) -> Unit,
@@ -254,6 +258,14 @@ private fun CreateDetailScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(text = recipe.title, style = AppTypography.headlineLarge)
+
+            sharedBy?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.shared_by, it),
+                    style = AppTypography.bodyMedium.copy(color = TextSecondary)
+                )
+            }
 
             val prepCookText = formatPrepCookTime(recipe.prepTime, recipe.cookingTime)
             val difficultyText = formatDifficultyLabel(recipe.difficulty)

@@ -12,6 +12,7 @@ Contact: **humlekottekonsult@gmail.com**
 |------|------|-----|
 | **Email address and password** (the password is handled by Firebase Authentication and we never see it) | When you create an account | To sign you in and verify your email |
 | **Chat messages** you type or speak, and Chef's replies | When you use the chat | To generate recipes and answers, and to keep your chat history between sessions |
+| **Display name** (optional) | If you choose one in the account menu | Other signed-in Chef users see it as "Shared by …" on the recipes you share. You can change or remove it at any time, and it is deleted with your account |
 | **Recipes, variants and lists** you save | When you save or organise recipes | To show your collection. Saved recipes are part of a shared recipe collection that other Chef users can browse |
 | **Detected cooking preferences** (e.g. "vegetarian, likes spicy food") | Derived automatically from your chats | To personalise suggestions |
 | **Liked messages** | When you like a reply | To remember replies you liked |
@@ -43,7 +44,7 @@ We do **not** sell your personal data or share it for advertising.
 
 ## 3. Storage, security and retention
 
-All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Server logs are deleted after 30 days. Analytics data is kept according to Firebase Analytics' default retention settings.
+All data is sent over encrypted connections (HTTPS/TLS). Account data, chat history, preferences and lists are kept while your account exists. A display name is kept until you remove it or delete your account. Diagnostic traces have no fixed deletion date; they contain no message text and no user ID. Server logs are deleted after 30 days. Analytics data is kept according to Firebase Analytics' default retention settings.
 
 ## 4. Deleting your data
 

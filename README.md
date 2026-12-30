@@ -77,6 +77,7 @@ Google Play release. Amanda Enberg is the product designer. It is currently in o
 <img src="play-store/listings/en-US/images/phoneScreenshots/1_home.png" align="right" width="170" alt="Home screen">
 
 - **Community recipes.** Favourites are shared with all users. Copy someone else's recipe into your own book and adapt it.
+- **Display name.** Optionally choose a name that others see on the recipes you share. Email addresses are never shown.
 - **Recipe of the Month.** A monthly featured recipe with a short AI-generated video.
 - **Curated cooking resources.** The home screen suggests cooking resources picked for your preferences.
 

@@ -23,6 +23,7 @@ import com.formulae.chef.feature.collection.ui.RecipeSource
 import com.formulae.chef.feature.home.HomeScreenViewModel
 import com.formulae.chef.feature.useraccount.ui.SignInRoute
 import com.formulae.chef.services.authentication.UserSessionService
+import com.formulae.chef.services.persistence.ProfileRepositoryImpl
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipeRepository
 import com.formulae.chef.services.persistence.RecipeVariantRepository
@@ -174,7 +175,8 @@ fun AppNavigation(
                         factory = CollectionViewModelFactory(
                             recipeRepository,
                             recipeListRepository,
-                            recipeVariantRepository
+                            recipeVariantRepository,
+                            ProfileRepositoryImpl()
                         )
                     ),
                     navController = navController,

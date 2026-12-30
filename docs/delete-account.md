@@ -17,7 +17,7 @@ Send an email to **humlekottekonsult@gmail.com** from the address you use with C
 ## What is deleted
 
 - Your sign-in account (email address and credentials)
-- Your chat history, liked messages, recipe lists, detected preferences and saved cooking resources
+- Your display name, chat history, liked messages, recipe lists, detected preferences and saved cooking resources
 - Your usage counters, and access you have given other apps to your recipes
 - Your private recipes, including their variants and images
 

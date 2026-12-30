@@ -9,6 +9,7 @@ internal object FirestorePaths {
     const val RECIPES = "recipes"
     const val VARIANTS = "variants"
     const val RECIPE_OF_THE_MONTH = "recipe_of_the_month"
+    const val PROFILES = "profiles"
     const val USERS = "users"
     const val CHAT_HISTORY = "chat_history"
     const val LIKED_MESSAGES = "liked_messages"

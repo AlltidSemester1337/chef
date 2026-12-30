@@ -6,6 +6,7 @@ import com.formulae.chef.feature.collection.ui.recipesInList
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
+import com.formulae.chef.services.persistence.FakeProfileRepository
 import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.RecipeListRepository
 import com.formulae.chef.services.persistence.RecipePage
@@ -61,13 +62,24 @@ class CollectionViewModelTest {
         listRepo: FakeRecipeListRepository = FakeRecipeListRepository()
     ): Pair<CollectionViewModel, FakeRecipeVariantRepository> {
         val variantRepo = FakeRecipeVariantRepository(variants)
-        return CollectionViewModel(FakeRecipeRepository(recipes), listRepo, variantRepo) to variantRepo
+        return CollectionViewModel(
+            FakeRecipeRepository(recipes),
+            listRepo,
+            variantRepo,
+            FakeProfileRepository()
+        ) to variantRepo
     }
 
     @Test
     fun `init loads recipes from repository`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
 
         advanceUntilIdle()
 
@@ -78,7 +90,13 @@ class CollectionViewModelTest {
     @Test
     fun `onCollectionShown does not reload on first show`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
 
         viewModel.onCollectionShown()
         advanceUntilIdle()
@@ -89,7 +107,13 @@ class CollectionViewModelTest {
     @Test
     fun `onCollectionShown reloads recipes when the screen is re-entered`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         viewModel.onCollectionShown()
         advanceUntilIdle()
 
@@ -143,7 +167,7 @@ class CollectionViewModelTest {
         val lists = FakeRecipeListRepository(
             listOf(RecipeList(id = "l1", name = "Fest", recipeIds = listOf("c1", beyondLimit, "deleted")))
         )
-        val viewModel = CollectionViewModel(repository, lists, FakeRecipeVariantRepository())
+        val viewModel = CollectionViewModel(repository, lists, FakeRecipeVariantRepository(), FakeProfileRepository())
 
         viewModel.setCurrentUser("user-1")
         advanceUntilIdle()
@@ -156,7 +180,13 @@ class CollectionViewModelTest {
     @Test
     fun `a failed reload keeps the recipes already shown`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         viewModel.onCollectionShown()
         advanceUntilIdle()
 
@@ -171,7 +201,12 @@ class CollectionViewModelTest {
         range.map { Recipe(id = "c$it", uid = "user-2", title = "Recipe $it", isFavourite = true) }
 
     private fun viewModelFor(repository: FakeRecipeRepository) =
-        CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        CollectionViewModel(
+            repository,
+            FakeRecipeListRepository(),
+            FakeRecipeVariantRepository(),
+            FakeProfileRepository()
+        )
 
     @Test
     fun `community recipes load page by page until there are no more`() = runTest(testDispatcher) {
@@ -283,7 +318,13 @@ class CollectionViewModelTest {
     @Test
     fun `init with empty repository produces empty state`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(emptyList())
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
 
         advanceUntilIdle()
 
@@ -293,7 +334,13 @@ class CollectionViewModelTest {
     @Test
     fun `onRecipeSelected updates selectedRecipe`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         advanceUntilIdle()
 
         val recipe = sampleRecipes[1]
@@ -305,7 +352,13 @@ class CollectionViewModelTest {
     @Test
     fun `selectedRecipe is initially null`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         advanceUntilIdle()
 
         assertNull(viewModel.selectedRecipe.value)
@@ -347,7 +400,13 @@ class CollectionViewModelTest {
     @Test
     fun `onRecipeRemove with copyId calls removeRecipe`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         advanceUntilIdle()
 
         val recipeWithCopyId = sampleRecipes[2] // has copyId
@@ -363,7 +422,13 @@ class CollectionViewModelTest {
     @Test
     fun `onRecipeRemove without copyId calls removeRecipeUid`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         advanceUntilIdle()
 
         val recipeWithoutCopyId = sampleRecipes[0] // no copyId
@@ -378,7 +443,13 @@ class CollectionViewModelTest {
     @Test
     fun `onRecipeRemove clears selectedRecipe`() = runTest(testDispatcher) {
         val repository = FakeRecipeRepository(sampleRecipes)
-        val viewModel = CollectionViewModel(repository, FakeRecipeListRepository(), FakeRecipeVariantRepository())
+        val viewModel =
+            CollectionViewModel(
+                repository,
+                FakeRecipeListRepository(),
+                FakeRecipeVariantRepository(),
+                FakeProfileRepository()
+            )
         advanceUntilIdle()
 
         viewModel.onRecipeSelected(sampleRecipes[0])
@@ -812,7 +883,12 @@ class CollectionViewModelTest {
             autoAssignIds = true
         )
         val viewModel =
-            CollectionViewModel(FakeRecipeRepository(sampleRecipes), FakeRecipeListRepository(), variantRepo)
+            CollectionViewModel(
+                FakeRecipeRepository(sampleRecipes),
+                FakeRecipeListRepository(),
+                variantRepo,
+                FakeProfileRepository()
+            )
         viewModel.onRecipeSelected(sampleRecipes[0])
         advanceUntilIdle()
 
@@ -865,7 +941,8 @@ class CollectionViewModelTest {
             val viewModel = CollectionViewModel(
                 FakeRecipeRepository(sampleRecipes),
                 FakeRecipeListRepository(),
-                FakeRecipeVariantRepository(autoAssignIds = true)
+                FakeRecipeVariantRepository(autoAssignIds = true),
+                FakeProfileRepository()
             )
             viewModel.onRecipeSelected(sampleRecipes[0])
             advanceUntilIdle()
@@ -918,7 +995,7 @@ class CollectionViewModelTest {
     }
 }
 
-private class FakeRecipeVariantRepository(
+internal class FakeRecipeVariantRepository(
     initialData: Map<String, List<RecipeVariant>> = emptyMap(),
     private val autoAssignIds: Boolean = false
 ) : RecipeVariantRepository {
@@ -952,7 +1029,7 @@ private class FakeRecipeVariantRepository(
     }
 }
 
-private class FakeRecipeRepository(
+internal class FakeRecipeRepository(
     var recipes: List<Recipe>
 ) : RecipeRepository {
     var communityCalls = 0
@@ -1003,7 +1080,7 @@ private class FakeRecipeRepository(
     }
 }
 
-private class FakeRecipeListRepository(
+internal class FakeRecipeListRepository(
     private val lists: List<RecipeList> = emptyList()
 ) : RecipeListRepository {
     val createdLists = mutableListOf<Pair<String, String>>() // uid to name

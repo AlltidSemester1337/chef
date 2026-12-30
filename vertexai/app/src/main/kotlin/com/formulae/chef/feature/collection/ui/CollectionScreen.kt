@@ -146,6 +146,7 @@ internal fun CollectionRoute(
     val viewingListId by collectionViewModel.viewingListId.collectAsState()
     val variants by collectionViewModel.variants.collectAsState()
     val selectedVariantId by collectionViewModel.selectedVariantId.collectAsState()
+    val sharedBy by collectionViewModel.sharedBy.collectAsState()
     val isEditingVariant by collectionViewModel.isEditingVariant.collectAsState()
     val variantSaveFailed by collectionViewModel.variantSaveFailed.collectAsState()
     val listSearchQuery by collectionViewModel.listSearchQuery.collectAsState()
@@ -352,6 +353,7 @@ internal fun CollectionRoute(
                     variants = variants,
                     selectedVariantId = selectedVariantId,
                     isOwner = collectionViewModel.isRecipeOwner,
+                    sharedBy = sharedBy,
                     onVariantSelected = collectionViewModel::onVariantSelected,
                     onPinVariant = collectionViewModel::onPinVariant,
                     onDeleteVariant = collectionViewModel::onDeleteVariant,
