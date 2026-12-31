@@ -1,8 +1,8 @@
 # Chef — Privacy Policy
 
-**Effective date:** 2026-12-29
+**Effective date:** 2026-12-31
 
-Chef ("the app", "we", "us") is a cooking-assistant Android app. It is operated and maintained by Karl Enberg, a private individual in Sweden, who is the data controller. This policy explains what data Chef collects, why, who processes it, and how you can have it deleted.
+Chef ("the app", "we", "us") is a cooking assistant: an Android app and a website. It is operated and maintained by Karl Enberg, a private individual in Sweden, who is the data controller. This policy explains what data Chef collects, why, who processes it, and how you can have it deleted.
 
 Contact: **humlekottekonsult@gmail.com**
 
@@ -10,7 +10,7 @@ Contact: **humlekottekonsult@gmail.com**
 
 | Data | When | Why |
 |------|------|-----|
-| **Email address and password** (the password is handled by Firebase Authentication and we never see it) | When you create an account | To sign you in and verify your email |
+| **Email address and password** (the password is handled by Firebase Authentication and we never see it) | When you create an account, in the app or on the website | To sign you in and verify your email |
 | **Chat messages** you type or speak, and Chef's replies | When you use the chat | To generate recipes and answers, and to keep your chat history between sessions |
 | **Display name** (optional) | If you choose one in the account menu | Other signed-in Chef users see it as "Shared by …" on the recipes you share. You can change or remove it at any time, and it is deleted with your account |
 | **Recipes, variants and lists** you save | When you save or organise recipes | To show your collection. Saved recipes are part of a shared recipe collection that other Chef users can browse |
@@ -29,11 +29,13 @@ We do **not** collect your location, contacts, photos, or payment information. C
 
 Other recipes can be read on the web only by signing in with a Chef account, and the same rules apply as in the app: you see your own recipes and the ones shared with all Chef users. When you sign in, we set one cookie that keeps you signed in for up to 24 hours. It is needed for the sign-in to work and is not used for anything else. Signing out removes it. The web pages use no analytics or advertising.
 
+**Accounts on the web:** you can create an account, verify your email address and reset your password on the website. Your email address and password go directly from your browser to Firebase Authentication. It is the same account as in the app.
+
 ## 2. Third parties that process your data
 
 We use these service providers to run the app. They process data on our behalf, only for the purposes described here:
 
-- **Google Firebase** (Authentication, Cloud Firestore, Storage, Analytics, App Check): account, stored content, and usage analytics. Recipes, chat history and preferences are stored in Cloud Firestore in Stockholm, Sweden (`europe-north2`). Recipe images and videos are stored in Cloud Storage in the same region since 2026-12-28; a copy of the older ones remains in the United States (`us-east1`) until we delete it. The previous Firebase Realtime Database copy was deleted on 2026-10-08 after the move. [Firebase privacy](https://firebase.google.com/support/privacy)
+- **Google Firebase** (Authentication, Cloud Firestore, Storage, Analytics, App Check): account, stored content, and usage analytics. Firebase Authentication, which handles your email address and password, processes data in the United States. Recipes, chat history and preferences are stored in Cloud Firestore in Stockholm, Sweden (`europe-north2`). Recipe images and videos are stored in Cloud Storage in the same region since 2026-12-28. The older copy in the United States was deleted on 2026-12-30; Google erases it for good on 2027-01-06. The previous Firebase Realtime Database copy was deleted on 2026-10-08 after the move. [Firebase privacy](https://firebase.google.com/support/privacy)
 - **Google Cloud Run and Cloud Logging**: running our server (Stockholm, Sweden) and the recipe pages on the web (Finland), and storing their server logs. Google does not guarantee that the logs are stored in the EU.
 - **Google Cloud Vertex AI / Imagen**: generating recipe images from recipe descriptions.
 - **Google Cloud Text-to-Speech**: reading Chef's replies aloud. The reply text is sent for synthesis.
@@ -48,7 +50,7 @@ All data is sent over encrypted connections (HTTPS/TLS). Account data, chat hist
 
 ## 4. Deleting your data
 
-You can delete your account at any time in the app, or by emailing us. See **[How to delete your Chef account and data](delete-account.md)** for what is deleted and what is kept.
+You can delete your account at any time in the app, or by emailing us (for example if you only use the website). See **[How to delete your Chef account and data](delete-account.md)** for what is deleted and what is kept.
 
 ## 5. AI-generated content
 
