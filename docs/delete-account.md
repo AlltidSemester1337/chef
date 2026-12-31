@@ -12,6 +12,8 @@ Your account and data are deleted right away and you are signed out. This cannot
 
 ## Option 2: By email (no app needed)
 
+Use this if you only use Chef on the web: the website cannot delete accounts yet.
+
 Send an email to **humlekottekonsult@gmail.com** from the address you use with Chef, with the subject **"Delete my Chef account"**. We will delete your account and data within **30 days** and confirm by email.
 
 ## What is deleted
