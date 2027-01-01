@@ -56,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +76,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -108,6 +112,9 @@ import com.formulae.chef.ui.components.SectionHeader
 import com.formulae.chef.ui.components.SegmentedTabRow
 import com.formulae.chef.ui.components.WaveDivider
 import com.formulae.chef.ui.components.WavyBottomShape
+import com.formulae.chef.ui.components.bookmarkAction
+import com.formulae.chef.ui.components.bookmarkIcon
+import com.formulae.chef.ui.components.bookmarkStateName
 import com.formulae.chef.ui.theme.AppTypography
 import com.formulae.chef.ui.theme.BackgroundColor
 import com.formulae.chef.ui.theme.Terracotta200
@@ -126,6 +133,9 @@ internal fun DetailRoute(
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
     sharedBy: String? = null,
+    saveState: RecipeSaveState = RecipeSaveState.Own,
+    onBookmarkClick: () -> Unit = {},
+    onOpenSavedCopy: (Recipe) -> Unit = {},
     onVariantSelected: (String?) -> Unit,
     onPinVariant: (String?) -> Unit,
     onDeleteVariant: (String) -> Unit,
@@ -146,6 +156,9 @@ internal fun DetailRoute(
         selectedVariantId = selectedVariantId,
         isOwner = isOwner,
         sharedBy = sharedBy,
+        saveState = saveState,
+        onBookmarkClick = onBookmarkClick,
+        onOpenSavedCopy = onOpenSavedCopy,
         onToggleCookingMode = { recipeView.onToggleCookingMode(recipe) },
         onTabChanged = recipeView::onTabChanged,
         onStepChecked = recipeView::onStepChecked,
@@ -172,6 +185,9 @@ private fun CreateDetailScreen(
     selectedVariantId: String? = null,
     isOwner: Boolean = false,
     sharedBy: String? = null,
+    saveState: RecipeSaveState = RecipeSaveState.Own,
+    onBookmarkClick: () -> Unit = {},
+    onOpenSavedCopy: (Recipe) -> Unit = {},
     onToggleCookingMode: () -> Unit,
     onTabChanged: (Boolean) -> Unit,
     onStepChecked: (Int) -> Unit,
@@ -235,22 +251,36 @@ private fun CreateDetailScreen(
                     .align(Alignment.TopStart)
                     .padding(2.dp)
             )
-            HeaderIconButton(
-                icon = Icons.Filled.Share,
-                contentDescription = "Share recipe",
-                onClick = {
-                    val text = buildRecipeShareText(
-                        recipe = recipe,
-                        servings = displayServings,
-                        webBaseUrl = BuildConfig.chefWebUrl,
-                        isVariant = selectedVariantId != null
-                    )
-                    shareRecipeText(context, text)
-                },
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(2.dp)
-            )
+            ) {
+                if (saveState != RecipeSaveState.Own) {
+                    val isSaved = saveState != RecipeSaveState.NotSaved
+                    val state = stringResource(bookmarkStateName(isSaved))
+                    HeaderIconButton(
+                        icon = bookmarkIcon(isSaved),
+                        contentDescription = stringResource(bookmarkAction(isSaved)),
+                        onClick = onBookmarkClick,
+                        tint = if (isSaved) Terracotta600 else TextPrimary,
+                        modifier = Modifier.semantics { stateDescription = state }
+                    )
+                }
+                HeaderIconButton(
+                    icon = Icons.Filled.Share,
+                    contentDescription = "Share recipe",
+                    onClick = {
+                        val text = buildRecipeShareText(
+                            recipe = recipe,
+                            servings = displayServings,
+                            webBaseUrl = BuildConfig.chefWebUrl,
+                            isVariant = selectedVariantId != null
+                        )
+                        shareRecipeText(context, text)
+                    }
+                )
+            }
         }
 
         Column(
@@ -322,6 +352,8 @@ private fun CreateDetailScreen(
                     onCreateVariant = onStartCreateVariant
                 )
             }
+
+            SaveRecipeHint(saveState = saveState, onOpenSavedCopy = onOpenSavedCopy)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -456,13 +488,31 @@ private fun CreateDetailScreen(
 /** Vertical gap between top-level sections on the recipe screen (#53). */
 private val SectionSpacing = 24.dp
 
+/** On someone else's recipe: how to get a variant of it, or the way to the copy there already is. */
+@Composable
+private fun SaveRecipeHint(saveState: RecipeSaveState, onOpenSavedCopy: (Recipe) -> Unit) {
+    val hint = when (saveState) {
+        RecipeSaveState.NotSaved -> R.string.save_to_make_variants
+        is RecipeSaveState.Saved -> R.string.saved_make_variants_on_copy
+        RecipeSaveState.Own, RecipeSaveState.IsCopy -> return
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    Text(text = stringResource(hint), style = AppTypography.bodyMedium.copy(color = TextSecondary))
+    if (saveState is RecipeSaveState.Saved) {
+        TextButton(onClick = { onOpenSavedCopy(saveState.copy) }) {
+            Text(stringResource(R.string.open_my_copy))
+        }
+    }
+}
+
 /** A 36 dp square button inside a 48 dp touch target. */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tint: Color = TextPrimary
 ) {
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Box(
@@ -475,7 +525,7 @@ private fun HeaderIconButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = TextPrimary,
+                tint = tint,
                 modifier = Modifier.size(20.dp)
             )
         }

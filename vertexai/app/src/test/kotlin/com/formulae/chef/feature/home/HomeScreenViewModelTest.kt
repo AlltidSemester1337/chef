@@ -170,6 +170,7 @@ private class FakeRecipeRepository(
     private val failUserFavourites: Boolean = false
 ) : RecipeRepository {
     override fun saveRecipe(recipe: Recipe) = Unit
+    override suspend fun saveCopy(recipe: Recipe) = Unit
     override suspend fun loadUserRecipes(uid: String): List<Recipe> = recipes.filter { it.uid == uid }
     override suspend fun loadUserFavourites(uid: String, limit: Int): List<Recipe> =
         if (failUserFavourites) error("offline") else loadUserRecipes(uid).filter { it.isFavourite }.take(limit)

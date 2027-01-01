@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.feature.model.RecipeVariant
+import com.formulae.chef.feature.model.asSavedCopy
 import com.formulae.chef.feature.model.isOwnedBy
+import com.formulae.chef.feature.model.originalRecipeId
 import com.formulae.chef.services.persistence.PageCursor
 import com.formulae.chef.services.persistence.ProfileRepository
 import com.formulae.chef.services.persistence.RecipeListRepository
@@ -42,6 +44,15 @@ class CollectionViewModel(
 
     private val _selectedRecipe = MutableStateFlow<Recipe?>(null)
     val selectedRecipe: StateFlow<Recipe?> = _selectedRecipe.asStateFlow()
+
+    private val _saveMessage = MutableStateFlow<SaveMessage?>(null)
+    val saveMessage: StateFlow<SaveMessage?> = _saveMessage.asStateFlow()
+
+    // Copies saved here, so that a load which started before a save does not drop them.
+    private val copiesSavedHere = mutableMapOf<String, Recipe>()
+
+    // Originals whose copy is being written; their bookmark does nothing meanwhile.
+    private val savingOriginals = mutableSetOf<String>()
 
     val recipeView = RecipeViewStateHolder()
 
@@ -132,7 +143,10 @@ class CollectionViewModel(
     }
 
     private fun publishRecipes() {
-        _uiState.value = CollectionUiState(recipes, communityRecipes, olderRecipes)
+        val savedCopies = ownRecipes
+            .filter { it.isOwnedBy(currentUid) && it.copyId != null }
+            .associateBy { it.copyId!! }
+        _uiState.value = CollectionUiState(recipes, communityRecipes, olderRecipes, savedCopies)
     }
 
     private fun setOlderRecipes(value: OlderRecipes) {
@@ -180,7 +194,7 @@ class CollectionViewModel(
     private suspend fun fetchOwnRecipes(uid: String) {
         val loaded = loadOrNull("the user's recipes") { repository.loadUserRecipes(uid) } ?: return
         if (uid != currentUid) return
-        ownRecipes = loaded
+        ownRecipes = (loaded + copiesSavedHere.values).distinctBy { it.id }
         publishRecipes()
     }
 
@@ -239,6 +253,8 @@ class CollectionViewModel(
             // The previous user's recipes may be private, so they must not stay on screen.
             ownRecipes = emptyList()
             listedRecipes = emptyList()
+            copiesSavedHere.clear()
+            savingOriginals.clear()
             _lists.value = emptyList()
             publishRecipes()
         }
@@ -332,7 +348,13 @@ class CollectionViewModel(
         clearSharedBy()
         if (!recipe.isFavourite || recipe.uid.isBlank()) return
         sharedByJob = viewModelScope.launch {
-            _sharedBy.value = loadOrNull("the owner's name") { profileRepository.loadDisplayName(recipe.uid) }
+            // A copy is the user's own, so the name to show is the one on the original.
+            val ownerUid = when (val originalId = recipe.copyId) {
+                null -> recipe.uid
+                else -> loadOrNull("the original recipe") { repository.getRecipeById(originalId) }?.uid
+            }
+            if (ownerUid.isNullOrBlank() || (recipe.copyId != null && ownerUid == recipe.uid)) return@launch
+            _sharedBy.value = loadOrNull("the owner's name") { profileRepository.loadDisplayName(ownerUid) }
         }
     }
 
@@ -358,20 +380,82 @@ class CollectionViewModel(
         return recipe
     }
 
+    /**
+     * The bookmark on someone else's recipe, or on the user's copy of one: saves a copy, or deletes
+     * the copy there is. The recipe it was made from is never changed.
+     */
+    fun onBookmarkClick(recipe: Recipe) {
+        val uid = currentUid
+        if (uid == null) {
+            _saveMessage.value = SaveMessage.SIGN_IN_REQUIRED
+            return
+        }
+        val originalId = recipe.originalRecipeId ?: return
+        if (originalId in savingOriginals) return
+        val copy = _uiState.value.savedCopies[originalId]
+        when {
+            recipe.isOwnedBy(uid) -> if (recipe.copyId != null) onRecipeRemove(recipe)
+            copy != null -> onRecipeRemove(copy)
+            else -> saveCopy(recipe.asSavedCopy(uid, Instant.now().toString()), originalId)
+        }
+    }
+
+    /** Shown as saved at once, and taken back if the write is refused. */
+    private fun saveCopy(copy: Recipe, originalId: String) {
+        val copyId = copy.id!!
+        savingOriginals += originalId
+        copiesSavedHere[copyId] = copy
+        ownRecipes = listOf(copy) + ownRecipes.filter { it.id != copyId }
+        publishRecipes()
+        viewModelScope.launch {
+            try {
+                repository.saveCopy(copy)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("CollectionViewModel", "Failed to save a copy of $originalId", e)
+                if (copy.uid == currentUid) {
+                    forget(copyId)
+                    _saveMessage.value = SaveMessage.SAVE_FAILED
+                }
+            } finally {
+                savingOriginals -= originalId
+            }
+        }
+    }
+
+    fun onSaveMessageShown() {
+        _saveMessage.value = null
+    }
+
+    /**
+     * Removes one of the user's own recipes: a copy is deleted, an original is only orphaned.
+     * Does nothing for anyone else's recipe.
+     */
     fun onRecipeRemove(recipe: Recipe) {
-        val recipeId = recipe.id!!
+        if (!recipe.isOwnedBy(currentUid)) return
+        val recipeId = recipe.id ?: return
         if (recipe.copyId != null) {
             repository.removeRecipe(recipeId)
         } else {
             repository.removeRecipeUid(recipeId)
         }
-        _selectedRecipe.value = null
-        clearSharedBy()
+        // Removing a copy from the original's page leaves that page open.
+        if (_selectedRecipe.value?.id == recipeId) {
+            _selectedRecipe.value = null
+            clearSharedBy()
+            resetVariantState()
+        }
+        forget(recipeId)
+    }
+
+    /** Takes a recipe out of what is shown. */
+    private fun forget(recipeId: String) {
+        copiesSavedHere -= recipeId
         ownRecipes = ownRecipes.filter { it.id != recipeId }
         communityRecipes = communityRecipes.filter { it.id != recipeId }
         listedRecipes = listedRecipes.filter { it.id != recipeId }
         publishRecipes()
-        resetVariantState()
     }
 
     fun clearSelectedRecipe() {
@@ -476,8 +560,12 @@ class CollectionViewModel(
         val recipes: List<Recipe> = emptyList(),
         // The pages loaded so far, newest first, without recipes loaded for other reasons.
         val communityRecipes: List<Recipe> = emptyList(),
-        val olderRecipes: OlderRecipes = OlderRecipes.LOADING
+        val olderRecipes: OlderRecipes = OlderRecipes.LOADING,
+        // The user's copies of other recipes, by the ID of the original.
+        val savedCopies: Map<String, Recipe> = emptyMap()
     )
+
+    enum class SaveMessage { SIGN_IN_REQUIRED, SAVE_FAILED }
 
     /** Whether there are community recipes older than the ones loaded. */
     enum class OlderRecipes { NONE, AVAILABLE, LOADING, FAILED }

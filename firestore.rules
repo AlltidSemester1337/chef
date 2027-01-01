@@ -137,6 +137,14 @@ service cloud.firestore {
         && (d.get('updatedAt', null) == null || d.updatedAt is timestamp);
     }
 
+    // A saved copy (copyId) keeps the image of its original, which may have an older URL format.
+    // Only that exact URL is accepted, and reading the original costs one document read.
+    function isCopiedImageUrl(d) {
+      return d.get('copyId', null) is string
+        && isRecipeId(d.copyId)
+        && get(/databases/$(database)/documents/recipes/$(d.copyId)).data.get('imageUrl', null) == d.imageUrl;
+    }
+
     function validRecipeCreate(d, recipeId) {
       return d.keys().hasAll(['id', 'uid', 'title', 'summary', 'ingredients', 'instructions', 'isFavourite', 'tags', 'updatedAt'])
         && d.uid == request.auth.uid
@@ -145,7 +153,7 @@ service cloud.firestore {
         && d.updatedAt is timestamp
         && notInFuture(d.updatedAt)
         && recipeFieldsValid(d, recipeId)
-        && (d.get('imageUrl', null) == null || isRecipeImageUrl(d.imageUrl))
+        && (d.get('imageUrl', null) == null || isRecipeImageUrl(d.imageUrl) || isCopiedImageUrl(d))
         // videoUrl is set by rotw-job (Admin SDK) only.
         && d.get('videoUrl', null) == null;
     }

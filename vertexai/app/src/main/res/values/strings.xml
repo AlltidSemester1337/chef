@@ -103,4 +103,14 @@
     <string name="display_name_save_failed">Couldn\'t save your name. Please try again.</string>
     <string name="display_name_remove_failed">Couldn\'t remove your name. Please try again.</string>
     <string name="shared_by">Shared by %1$s</string>
+    <string name="save_recipe">Save recipe</string>
+    <string name="remove_saved_recipe">Remove from saved recipes</string>
+    <string name="remove_from_list">Remove from list</string>
+    <string name="recipe_saved">Saved</string>
+    <string name="recipe_not_saved">Not saved</string>
+    <string name="save_to_make_variants">Save this recipe to make your own variants of it.</string>
+    <string name="saved_make_variants_on_copy">Saved to your recipes. Make variants on your copy.</string>
+    <string name="open_my_copy">Open my copy</string>
+    <string name="sign_in_to_save_recipes">Sign in to save recipes.</string>
+    <string name="save_recipe_failed">Couldn\'t save the recipe. Please try again.</string>
 </resources>

@@ -11,6 +11,9 @@ data class RecipePage(val recipes: List<Recipe>, val next: PageCursor?)
 
 interface RecipeRepository {
     fun saveRecipe(recipe: Recipe)
+
+    /** Writes [recipe] under its own ID and returns when the server has accepted it; throws otherwise. */
+    suspend fun saveCopy(recipe: Recipe)
     suspend fun loadUserRecipes(uid: String): List<Recipe>
 
     /** The user's [limit] newest favourites, newest first. */

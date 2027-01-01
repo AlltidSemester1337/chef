@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.formulae.chef.R
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
 import com.formulae.chef.ui.theme.AppTypography
@@ -126,12 +128,14 @@ internal fun ListDetailScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val removeFromList = stringResource(R.string.remove_from_list)
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 recipeCardRows(
                     recipes = filteredRecipes,
                     onRecipeClick = onRecipeClick,
                     onBookmarkClick = onRemoveFromList,
-                    onAddToListClick = null
+                    onAddToListClick = null,
+                    bookmarkDescription = removeFromList
                 )
             }
         }
