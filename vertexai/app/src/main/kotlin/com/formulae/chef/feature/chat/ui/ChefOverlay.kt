@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.services.voice.sanitizeMarkdown
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,8 +56,6 @@ fun ChefOverlay(
     val uiState by viewModel.uiState.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-    val messageCount = uiState.messages.size
 
     LaunchedEffect(Unit) {
         if (recipe != null) {
@@ -71,16 +67,9 @@ fun ChefOverlay(
         it.participant == Participant.MODEL && !it.isPending && it.text.isNotBlank()
     }
     val voice = rememberVoiceController(
-        onSendMessage = { text ->
-            viewModel.sendMessage(text)
-            coroutineScope.launch { listState.scrollToItem(0) }
-        },
+        onSendMessage = viewModel::sendMessage,
         lastNonPendingModelMessage = lastNonPendingModelMessage
     )
-
-    LaunchedEffect(messageCount) {
-        if (messageCount > 0) listState.animateScrollToItem(0)
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -91,6 +80,7 @@ fun ChefOverlay(
             if (isLoading && uiState.messages.isEmpty()) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             } else {
+                ChatAutoScroll(listState = listState, messages = uiState.messages.toList())
                 LazyColumn(
                     reverseLayout = true,
                     state = listState,
@@ -116,10 +106,7 @@ fun ChefOverlay(
             )
 
             OverlayMessageInput(
-                onSendMessage = { text ->
-                    viewModel.sendMessage(text)
-                    coroutineScope.launch { listState.scrollToItem(0) }
-                },
+                onSendMessage = viewModel::sendMessage,
                 isRecording = voice.isRecording,
                 onStartRecording = voice.onStartRecording
             )

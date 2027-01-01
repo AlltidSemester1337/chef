@@ -63,7 +63,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,7 +103,6 @@ import com.formulae.chef.ui.theme.Terracotta200
 import com.formulae.chef.ui.theme.Terracotta600
 import com.formulae.chef.ui.theme.TextPrimary
 import com.formulae.chef.ui.theme.TextSecondary
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun ChatRoute(
@@ -148,25 +146,14 @@ private fun ChatContent(chatViewModel: ChatViewModel, onClose: () -> Unit) {
     val quotaExceeded by chatViewModel.quotaExceeded.collectAsState()
     val emailVerificationRequired by chatViewModel.emailVerificationRequired.collectAsState()
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-    val messageCount = chatUiState.messages.size
 
     val lastNonPendingModelMessage = chatUiState.messages.lastOrNull {
         it.participant == Participant.MODEL && !it.isPending && it.text.isNotBlank()
     }
     val voice = rememberVoiceController(
-        onSendMessage = { text ->
-            chatViewModel.sendMessage(text)
-            coroutineScope.launch { listState.scrollToItem(0) }
-        },
+        onSendMessage = chatViewModel::sendMessage,
         lastNonPendingModelMessage = lastNonPendingModelMessage
     )
-
-    LaunchedEffect(messageCount) {
-        if (messageCount > 0) {
-            listState.animateScrollToItem(0)
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -202,12 +189,7 @@ private fun ChatContent(chatViewModel: ChatViewModel, onClose: () -> Unit) {
         }
 
         MessageInput(
-            onSendMessage = { inputText ->
-                chatViewModel.sendMessage(inputText)
-            },
-            resetScroll = {
-                coroutineScope.launch { listState.scrollToItem(0) }
-            },
+            onSendMessage = chatViewModel::sendMessage,
             isRecording = voice.isRecording,
             onStartRecording = voice.onStartRecording
         )
@@ -236,6 +218,12 @@ fun ChatList(
     modifier: Modifier = Modifier,
     workingPhase: ReplyPhase? = null
 ) {
+    ChatAutoScroll(
+        listState = listState,
+        messages = chatMessages.toList(),
+        leadingItemCount = if (workingPhase != null) 1 else 0
+    )
+
     LazyColumn(
         reverseLayout = true,
         state = listState,
@@ -511,7 +499,6 @@ private fun ChatRecipeCard(
 @Composable
 fun MessageInput(
     onSendMessage: (String) -> Unit,
-    resetScroll: () -> Unit = {},
     isRecording: Boolean = false,
     onStartRecording: () -> Unit = {}
 ) {
@@ -569,7 +556,6 @@ fun MessageInput(
                     if (userMessage.isNotBlank()) {
                         onSendMessage(userMessage)
                         userMessage = ""
-                        resetScroll()
                         keyboardController?.hide()
                     }
                 }
