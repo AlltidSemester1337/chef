@@ -407,6 +407,7 @@ class CollectionViewModelTest {
                 FakeRecipeVariantRepository(),
                 FakeProfileRepository()
             )
+        viewModel.setCurrentUser("user-2")
         advanceUntilIdle()
 
         val recipeWithCopyId = sampleRecipes[2] // has copyId
@@ -429,6 +430,7 @@ class CollectionViewModelTest {
                 FakeRecipeVariantRepository(),
                 FakeProfileRepository()
             )
+        viewModel.setCurrentUser("user-1")
         advanceUntilIdle()
 
         val recipeWithoutCopyId = sampleRecipes[0] // no copyId
@@ -450,6 +452,7 @@ class CollectionViewModelTest {
                 FakeRecipeVariantRepository(),
                 FakeProfileRepository()
             )
+        viewModel.setCurrentUser("user-1")
         advanceUntilIdle()
 
         viewModel.onRecipeSelected(sampleRecipes[0])
@@ -1042,6 +1045,15 @@ internal class FakeRecipeRepository(
 
     override fun saveRecipe(recipe: Recipe) {
         savedRecipes.add(recipe)
+    }
+
+    val savedCopies = mutableListOf<Recipe>()
+    var failSaving = false
+
+    override suspend fun saveCopy(recipe: Recipe) {
+        if (failSaving) throw IllegalStateException("denied")
+        savedCopies.add(recipe)
+        recipes = listOf(recipe) + recipes.filter { it.id != recipe.id }
     }
 
     override suspend fun loadUserRecipes(uid: String): List<Recipe> {

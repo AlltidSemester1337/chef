@@ -278,6 +278,25 @@ describe('recipes', () => {
       await env.clearFirestore();
       await assertSucceeds(create(ALICE, { ingredients: [], nutrientsPerServing: [], instructions: [], tags: [] }));
     });
+    // A saved copy keeps the original's image, also in a format new recipes may not use (CHE-112).
+    describe('saved copy with an older image URL', () => {
+      const legacy = `https://storage.googleapis.com/${BUCKET}/recipes/1739388695424/sample_0.jpg`;
+      const saveCopy = extra => create(BOB, { copyId: 'original', imageUrl: legacy, ...extra });
+      beforeEach(() => seed('recipes/original', { ...recipe(ALICE, { imageUrl: legacy }), id: 'original' }));
+
+      it('allows the exact URL of the original', () => assertSucceeds(saveCopy()));
+      it('allows it in a full-size recipe', () => assertSucceeds(saveCopy({ ...fullContent })));
+      it('allows it when the original is orphaned', async () => {
+        const { uid, ...orphan } = recipe(ALICE, { imageUrl: legacy });
+        await seed('recipes/original', { ...orphan, id: 'original' });
+        await assertSucceeds(saveCopy());
+      });
+      it('denies another URL than the original has', () => assertFails(saveCopy({ imageUrl: `${legacy}?x` })));
+      it('denies it without copyId', () => assertFails(saveCopy({ copyId: null })));
+      it('denies a copyId that matches no recipe', () => assertFails(saveCopy({ copyId: 'missing' })));
+      it('denies a copyId that is a path', () => assertFails(saveCopy({ copyId: 'original/variants/v1' })));
+    });
+
     it('denies a client-set videoUrl', () =>
       assertFails(create(BOB, { videoUrl: `https://storage.googleapis.com/${BUCKET}/videos/x.mp4` })));
     it('denies image URLs outside our recipe image path', async () => {

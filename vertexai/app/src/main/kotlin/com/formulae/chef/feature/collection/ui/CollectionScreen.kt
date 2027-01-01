@@ -84,6 +84,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.formulae.chef.AskChefVariantViewModelFactory
 import com.formulae.chef.ChefRoutes
 import com.formulae.chef.OverlayChatViewModelFactory
+import com.formulae.chef.R
 import com.formulae.chef.feature.chat.AskChefVariantViewModel
 import com.formulae.chef.feature.chat.OverlayChatViewModel
 import com.formulae.chef.feature.chat.ui.ChefOverlay
@@ -91,6 +92,7 @@ import com.formulae.chef.feature.collection.CollectionViewModel
 import com.formulae.chef.feature.collection.CollectionViewModel.OlderRecipes
 import com.formulae.chef.feature.model.Recipe
 import com.formulae.chef.feature.model.RecipeList
+import com.formulae.chef.feature.model.originalRecipeId
 import com.formulae.chef.navigateBackFromRecipe
 import com.formulae.chef.navigateToChat
 import com.formulae.chef.navigateToTab
@@ -147,6 +149,7 @@ internal fun CollectionRoute(
     val variants by collectionViewModel.variants.collectAsState()
     val selectedVariantId by collectionViewModel.selectedVariantId.collectAsState()
     val sharedBy by collectionViewModel.sharedBy.collectAsState()
+    val saveMessage by collectionViewModel.saveMessage.collectAsState()
     val isEditingVariant by collectionViewModel.isEditingVariant.collectAsState()
     val variantSaveFailed by collectionViewModel.variantSaveFailed.collectAsState()
     val listSearchQuery by collectionViewModel.listSearchQuery.collectAsState()
@@ -251,6 +254,16 @@ internal fun CollectionRoute(
         }
     }
 
+    LaunchedEffect(saveMessage) {
+        val message = when (saveMessage) {
+            CollectionViewModel.SaveMessage.SIGN_IN_REQUIRED -> R.string.sign_in_to_save_recipes
+            CollectionViewModel.SaveMessage.SAVE_FAILED -> R.string.save_recipe_failed
+            null -> return@LaunchedEffect
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        collectionViewModel.onSaveMessageShown()
+    }
+
     LaunchedEffect(askChefState) {
         when (val s = askChefState) {
             is AskChefVariantViewModel.State.Success -> {
@@ -320,6 +333,8 @@ internal fun CollectionRoute(
                     onRecipeRemoveClick = { recipe: Recipe ->
                         collectionViewModel.onRecipeRemove(recipe)
                     },
+                    savedOriginalIds = collectionUiState.savedCopies.keys,
+                    onSaveToggle = collectionViewModel::onBookmarkClick,
                     onCreateList = collectionViewModel::onCreateList,
                     onDeleteList = collectionViewModel::onDeleteList,
                     onViewList = collectionViewModel::onViewList,
@@ -344,10 +359,27 @@ internal fun CollectionRoute(
                     )
                 }
             } else {
+                val openRecipe = selectedRecipe!!
+                // Recipe opened from Home (#56): Back returns to Home, else to the list.
+                val onBack = { navController.navigateBackFromRecipe(collectionViewModel::clearSelectedRecipe) }
+                val saveState = recipeSaveState(
+                    openRecipe,
+                    collectionViewModel.isRecipeOwner,
+                    collectionUiState.savedCopies
+                )
                 DetailRoute(
-                    recipe = displayedRecipe ?: selectedRecipe!!,
-                    // Recipe opened from Home (#56): Back returns to Home, else to the list.
-                    onBack = { navController.navigateBackFromRecipe(collectionViewModel::clearSelectedRecipe) },
+                    recipe = displayedRecipe ?: openRecipe,
+                    onBack = onBack,
+                    saveState = saveState,
+                    onBookmarkClick = {
+                        collectionViewModel.onBookmarkClick(openRecipe)
+                        // Removing the open copy leaves nothing to show here.
+                        if (collectionViewModel.selectedRecipe.value == null) onBack()
+                    },
+                    onOpenSavedCopy = { copy ->
+                        recipesSource = RecipeSource.SAVED
+                        collectionViewModel.onRecipeSelected(copy)
+                    },
                     recipeView = collectionViewModel.recipeView,
                     listNames = listNamesForRecipe(selectedRecipe!!),
                     variants = variants,
@@ -439,6 +471,8 @@ private fun CollectionHomeRoute(
     onLoadMoreCommunityRecipes: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     onRecipeRemoveClick: (Recipe) -> Unit,
+    savedOriginalIds: Set<String>,
+    onSaveToggle: (Recipe) -> Unit,
     onCreateList: (String) -> Unit,
     onDeleteList: (String) -> Unit,
     onViewList: (String) -> Unit,
@@ -511,6 +545,8 @@ private fun CollectionHomeRoute(
                 onLoadMoreCommunityRecipes = onLoadMoreCommunityRecipes,
                 onRecipeClick = onRecipeClick,
                 onRecipeRemoveClick = onRecipeRemoveClick,
+                savedOriginalIds = savedOriginalIds,
+                onSaveToggle = onSaveToggle,
                 onCreateList = onCreateList,
                 onDeleteList = onDeleteList,
                 onViewList = onViewList,
@@ -535,6 +571,8 @@ private fun RecipeListRoute(
     onLoadMoreCommunityRecipes: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     onRecipeRemoveClick: (Recipe) -> Unit,
+    savedOriginalIds: Set<String>,
+    onSaveToggle: (Recipe) -> Unit,
     onCreateList: (String) -> Unit,
     onDeleteList: (String) -> Unit,
     onViewList: (String) -> Unit,
@@ -604,6 +642,8 @@ private fun RecipeListRoute(
                 listState = communityListState,
                 onLoadMore = onLoadMoreCommunityRecipes,
                 onRecipeClick = onRecipeClick,
+                savedOriginalIds = savedOriginalIds,
+                onSaveToggle = onSaveToggle,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -671,6 +711,7 @@ private fun SavedTabContent(
             recipes = recipes,
             onRecipeClick = onRecipeClick,
             onBookmarkClick = onRecipeRemoveClick,
+            isSaved = { true },
             onAddToListClick = onAddToListClick
         )
     }
@@ -699,6 +740,8 @@ internal fun CommunityTabContent(
     listState: LazyListState,
     onLoadMore: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
+    savedOriginalIds: Set<String>,
+    onSaveToggle: (Recipe) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // "No recipes found" is only true once the loading is done, or for a search in what is loaded.
@@ -717,7 +760,8 @@ internal fun CommunityTabContent(
             recipeCardRows(
                 recipes = recipes,
                 onRecipeClick = onRecipeClick,
-                onBookmarkClick = null,
+                onBookmarkClick = onSaveToggle,
+                isSaved = { it.originalRecipeId in savedOriginalIds },
                 onAddToListClick = null
             )
         }
@@ -764,7 +808,9 @@ internal fun LazyListScope.recipeCardRows(
     recipes: List<Recipe>,
     onRecipeClick: (Recipe) -> Unit,
     onBookmarkClick: ((Recipe) -> Unit)?,
-    onAddToListClick: ((Recipe) -> Unit)?
+    onAddToListClick: ((Recipe) -> Unit)?,
+    isSaved: ((Recipe) -> Boolean)? = null,
+    bookmarkDescription: String? = null
 ) {
     if (recipes.isEmpty()) {
         item {
@@ -793,6 +839,8 @@ internal fun LazyListScope.recipeCardRows(
                     imageUrl = recipe.imageUrl,
                     showBookmark = onBookmarkClick != null,
                     onBookmarkClick = onBookmarkClick?.let { callback -> { callback(recipe) } },
+                    isSaved = isSaved?.invoke(recipe),
+                    bookmarkDescription = bookmarkDescription,
                     onAddToListClick = onAddToListClick?.let { callback -> { callback(recipe) } },
                     onClick = { onRecipeClick(recipe) },
                     modifier = Modifier.weight(1f)
@@ -1004,6 +1052,8 @@ fun PreviewRecipeListRoute() {
         onLoadMoreCommunityRecipes = {},
         onRecipeClick = {},
         onRecipeRemoveClick = {},
+        savedOriginalIds = emptySet(),
+        onSaveToggle = {},
         onCreateList = {},
         onDeleteList = {},
         onViewList = {},

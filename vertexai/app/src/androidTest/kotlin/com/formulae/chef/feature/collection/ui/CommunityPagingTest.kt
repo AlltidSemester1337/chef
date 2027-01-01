@@ -37,7 +37,9 @@ class CommunityPagingTest {
                             loads++
                             older = OlderRecipes.LOADING
                         },
-                        onRecipeClick = {}
+                        onRecipeClick = {},
+                        savedOriginalIds = emptySet(),
+                        onSaveToggle = {}
                     )
                 }
             }

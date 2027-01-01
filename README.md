@@ -49,6 +49,7 @@ Google Play release. Amanda Enberg is the product designer. It is currently in o
 <img src="play-store/listings/en-US/images/phoneScreenshots/2_recipe_detail.png" align="right" width="170" alt="Recipe detail">
 
 - **Complete recipes.** Ingredients, step-by-step instructions, prep and cooking time, difficulty, servings, nutrition per serving and tips, plus an AI-generated photo.
+- **Save from the community.** Bookmark someone else's recipe to get your own copy, which you can add to your lists and make variants of.
 - **Make it yours.** Ask Chef to adjust a recipe (make it vegan, swap an ingredient) and save the result as a variant. Pin the variants you cook most.
 
 <br clear="right">

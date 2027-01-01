@@ -33,6 +33,10 @@ class RecipeRepositoryImpl(
         }
     }
 
+    override suspend fun saveCopy(recipe: Recipe) {
+        recipes.document(requireNotNull(recipe.id)).set(recipe).await()
+    }
+
     // Sorted client-side: every recipe is read anyway, so an index would not save anything.
     override suspend fun loadUserRecipes(uid: String): List<Recipe> =
         toRecipes(documents(recipes.whereEqualTo("uid", uid))).sortedByDescending { it.updatedAtTimestamp }
